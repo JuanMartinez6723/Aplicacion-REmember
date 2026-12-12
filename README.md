@@ -6,6 +6,13 @@ tiene pendiente y para cuándo, y no se le pasen los plazos del campus virtual.
 Proyecto final de **Desarrollo de Software II** (Universidad del Valle, 2026-2).
 Repositorio: <https://github.com/JuanMartinez6723/Aplicacion-REmember>
 
+> **Nota sobre el alcance.** El contenido del proyecto en el momento de esta entrega es un
+> **MVP (producto mínimo viable)**: cubre el recorrido principal acordado, con sus reglas,
+> pruebas, CI y contenedor. Después de esta entrega se corregirán los errores señalados en la
+> retroalimentación y se implementarán cambios de usabilidad y de lógica (varios están en
+> [`docs/backlog.md`](docs/backlog.md)) para mejorar la interacción dentro de la aplicación
+> y la experiencia de usuario.
+
 ## Qué necesidad atiende
 
 Hay estudiantes que olvidan revisar las entregas publicadas en el campus virtual o las
