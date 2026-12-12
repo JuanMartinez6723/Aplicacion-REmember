@@ -1,0 +1,169 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../domain/errores.dart';
+import '../domain/modelos.dart';
+import '../domain/repositorio_entregas.dart';
+
+/// Repositorio que guarda las materias y entregas en Supabase (Postgres).
+///
+/// Supabase es un servicio externo, así que cualquier fallo de red, tiempo
+/// agotado o error del servidor se traduce en [ServicioNoDisponibleException]
+/// con un mensaje comprensible. Los duplicados que detecta la base de datos
+/// se traducen en [ReglaDeNegocioException].
+class RepositorioSupabase implements RepositorioEntregas {
+  static const Duration _tiempoMaximo = Duration(seconds: 10);
+  static const String _codigoDuplicado = '23505';
+  static const String _mensajeSinConexion =
+      'No se pudo conectar con el servidor. Revisa tu conexión a internet e '
+      'inténtalo de nuevo.';
+
+  static final RegExp _formatoUuid = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+    r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  final SupabaseClient _cliente;
+
+  RepositorioSupabase(this._cliente);
+
+  @override
+  Future<List<Materia>> listarMaterias() {
+    return _ejecutar(() async {
+      final filas = await _cliente.from('materias').select().order('nombre');
+      return filas.map(_materiaDesde).toList();
+    });
+  }
+
+  @override
+  Future<Materia?> buscarMateria(String id) {
+    if (!_formatoUuid.hasMatch(id)) return Future.value(null);
+    return _ejecutar(() async {
+      final fila =
+          await _cliente.from('materias').select().eq('id', id).maybeSingle();
+      return fila == null ? null : _materiaDesde(fila);
+    });
+  }
+
+  @override
+  Future<Materia> crearMateria(String nombre) {
+    return _ejecutar(
+      () async {
+        final fila = await _cliente
+            .from('materias')
+            .insert({'nombre': nombre})
+            .select()
+            .single();
+        return _materiaDesde(fila);
+      },
+      mensajeDuplicado: 'Ya existe una materia llamada "$nombre".',
+    );
+  }
+
+  @override
+  Future<List<Entrega>> listarEntregas() {
+    return _ejecutar(() async {
+      final filas =
+          await _cliente.from('entregas').select().order('fecha_limite');
+      return filas.map(_entregaDesde).toList();
+    });
+  }
+
+  @override
+  Future<Entrega?> buscarEntrega(String id) {
+    if (!_formatoUuid.hasMatch(id)) return Future.value(null);
+    return _ejecutar(() async {
+      final fila =
+          await _cliente.from('entregas').select().eq('id', id).maybeSingle();
+      return fila == null ? null : _entregaDesde(fila);
+    });
+  }
+
+  @override
+  Future<Entrega> crearEntrega({
+    required String materiaId,
+    required String titulo,
+    required DateTime fechaLimite,
+  }) {
+    return _ejecutar(
+      () async {
+        final fila = await _cliente
+            .from('entregas')
+            .insert({
+              'materia_id': materiaId,
+              'titulo': titulo,
+              'fecha_limite': fechaLimite.toUtc().toIso8601String(),
+            })
+            .select()
+            .single();
+        return _entregaDesde(fila);
+      },
+      mensajeDuplicado:
+          'Ya existe una entrega llamada "$titulo" en esta materia.',
+    );
+  }
+
+  @override
+  Future<Entrega> actualizarEntrega(Entrega entrega) {
+    return _ejecutar(
+      () async {
+        final fila = await _cliente
+            .from('entregas')
+            .update({
+              'titulo': entrega.titulo,
+              'fecha_limite': entrega.fechaLimite.toUtc().toIso8601String(),
+              'completada': entrega.completada,
+            })
+            .eq('id', entrega.id)
+            .select()
+            .single();
+        return _entregaDesde(fila);
+      },
+      mensajeDuplicado:
+          'Ya existe una entrega llamada "${entrega.titulo}" en esta materia.',
+    );
+  }
+
+  // ---------------------------------------------------------------- privados
+
+  /// Ejecuta una operación y traduce los errores técnicos a errores del
+  /// dominio que la interfaz puede mostrar.
+  Future<T> _ejecutar<T>(
+    Future<T> Function() accion, {
+    String mensajeDuplicado = 'Ya existe un registro con esos datos.',
+  }) async {
+    try {
+      return await accion().timeout(_tiempoMaximo);
+    } on ReglaDeNegocioException {
+      rethrow;
+    } on PostgrestException catch (e) {
+      if (e.code == _codigoDuplicado) {
+        throw ReglaDeNegocioException(mensajeDuplicado);
+      }
+      throw ServicioNoDisponibleException(_mensajeSinConexion, causa: e);
+    } on TimeoutException catch (e) {
+      throw ServicioNoDisponibleException(_mensajeSinConexion, causa: e);
+    } on Exception catch (e) {
+      throw ServicioNoDisponibleException(_mensajeSinConexion, causa: e);
+    }
+  }
+
+  Materia _materiaDesde(Map<String, dynamic> fila) {
+    return Materia(
+      id: fila['id'] as String,
+      nombre: fila['nombre'] as String,
+    );
+  }
+
+  Entrega _entregaDesde(Map<String, dynamic> fila) {
+    return Entrega(
+      id: fila['id'] as String,
+      materiaId: fila['materia_id'] as String,
+      titulo: fila['titulo'] as String,
+      // La base devuelve la fecha en UTC; se pasa a la hora local de la persona.
+      fechaLimite: DateTime.parse(fila['fecha_limite'] as String).toLocal(),
+      completada: fila['completada'] as bool,
+    );
+  }
+}

@@ -59,6 +59,30 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
   memoria (pruebas) y otra con Supabase (aplicación).
 - **Costo:** un archivo extra y mantener dos implementaciones.
 
+### D4. Sin inicio de sesión en la primera versión
+
+- **Problema:** hay que guardar datos de forma permanente sin construir un sistema de
+  cuentas en el tiempo disponible.
+- **Decisión:** la aplicación usa la clave pública de Supabase con RLS activado y políticas
+  explícitas para el rol `anon` sobre las dos tablas (`supabase/schema.sql`).
+- **Beneficio:** funciona sin registro, y el acceso queda declarado y revisable en el script.
+- **Costo / limitación:** quien tenga la clave pública podría leer y modificar los datos. La
+  clave no se sube al repositorio, pero viaja dentro de la aplicación. Mejora posterior:
+  inicio de sesión y políticas por usuario.
+
+### D5. Supabase es un servicio externo: qué pasa si no responde
+
+- **Problema:** la aplicación depende de un servicio que puede fallar, estar pausado (plan
+  gratuito) o no tener conexión.
+- **Decisión:** `RepositorioSupabase` traduce los fallos de red, el tiempo agotado (10 s) y los
+  errores del servidor en `ServicioNoDisponibleException`, con un mensaje comprensible que la
+  interfaz puede mostrar. Además, índices únicos en la base protegen R2 y las materias
+  repetidas si dos registros llegan a la vez.
+- **Beneficio:** la persona entiende qué pasó y puede reintentar; las reglas siguen
+  protegidas aunque se salte el servicio.
+- **Costo / limitación:** no hay modo sin conexión; sin servicio no se puede consultar ni
+  registrar.
+
 ## Riesgos
 
 | # | Riesgo | Tipo | Atención |
