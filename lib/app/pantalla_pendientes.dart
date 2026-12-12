@@ -124,6 +124,7 @@ class _EstadoPantallaPendientes extends State<PantallaPendientes> {
                 materia: c.nombreMateria(entrega.materiaId),
                 etiqueta: c.etiquetaPlazo(entrega),
                 alEditar: () => _abrirFormulario(entrega: entrega),
+                completando: c.estaCompletando(entrega.id),
                 alCompletar: () => _completar(entrega),
               );
             },
@@ -148,6 +149,7 @@ class _EstadoPantallaPendientes extends State<PantallaPendientes> {
   }
 
   Future<void> _completar(Entrega entrega) async {
+    if (widget.controlador.estaCompletando(entrega.id)) return;
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
@@ -216,6 +218,7 @@ class _TarjetaEntrega extends StatelessWidget {
     required this.etiqueta,
     required this.alEditar,
     required this.alCompletar,
+    required this.completando,
   });
 
   final Entrega entrega;
@@ -223,6 +226,7 @@ class _TarjetaEntrega extends StatelessWidget {
   final String etiqueta;
   final VoidCallback alEditar;
   final VoidCallback alCompletar;
+  final bool completando;
 
   @override
   Widget build(BuildContext context) {
@@ -298,9 +302,15 @@ class _TarjetaEntrega extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Marcar como completada',
-                icon: const Icon(Icons.check_circle_outline),
+                icon: completando
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.check_circle_outline),
                 color: esquema.onSurfaceVariant,
-                onPressed: alCompletar,
+                onPressed: completando ? null : alCompletar,
               ),
             ],
           ),

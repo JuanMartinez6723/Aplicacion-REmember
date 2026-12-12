@@ -20,6 +20,7 @@ class ControladorEntregas extends ChangeNotifier {
   List<Entrega> _pendientes = const [];
   bool _cargando = false;
   String? _errorDeCarga;
+  final Set<String> _completando = {};
 
   List<Materia> get materias => _materias;
   List<Entrega> get pendientes => _pendientes;
@@ -80,10 +81,22 @@ class ControladorEntregas extends ChangeNotifier {
     });
   }
 
-  Future<String?> completarEntrega(String id) {
-    return _intentar(() async {
-      await _servicio.completarEntrega(id);
-    });
+  /// Indica si la entrega se está completando: la pantalla deshabilita su
+  /// botón para que no se pida dos veces la misma operación.
+  bool estaCompletando(String id) => _completando.contains(id);
+
+  Future<String?> completarEntrega(String id) async {
+    // Si ya hay una petición en curso para esta entrega, se ignora la repetida.
+    if (!_completando.add(id)) return null;
+    notifyListeners();
+    try {
+      return await _intentar(() async {
+        await _servicio.completarEntrega(id);
+      });
+    } finally {
+      _completando.remove(id);
+      notifyListeners();
+    }
   }
 
   // ---------------------------------------------------------------- privados
