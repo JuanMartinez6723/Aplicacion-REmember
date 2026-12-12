@@ -113,7 +113,11 @@ class RepositorioSupabase implements RepositorioEntregas {
   Future<Entrega> actualizarEntrega(Entrega entrega) {
     return _ejecutar(
       () async {
-        final fila = await _cliente
+        // Se pide la lista de filas actualizadas (no una sola fila): si el
+        // id ya no existe, la lista llega vacía. Con single() la base
+        // respondería con un error que se confundiría con una falla del
+        // servicio.
+        final filas = await _cliente
             .from('entregas')
             .update({
               'titulo': entrega.titulo,
@@ -121,9 +125,14 @@ class RepositorioSupabase implements RepositorioEntregas {
               'completada': entrega.completada,
             })
             .eq('id', entrega.id)
-            .select()
-            .single();
-        return _entregaDesde(fila);
+            .select();
+        if (filas.isEmpty) {
+          // La entrega ya no existe (por ejemplo, se borró desde otro
+          // dispositivo entre la consulta y la edición). No es una falla de
+          // disponibilidad del servicio, así que no se reporta como tal.
+          throw const ReglaDeNegocioException('La entrega indicada no existe.');
+        }
+        return _entregaDesde(filas.first);
       },
       mensajeDuplicado:
           'Ya existe una entrega llamada "${entrega.titulo}" en esta materia.',
