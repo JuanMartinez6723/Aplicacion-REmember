@@ -4,12 +4,14 @@ Aplicación para que un estudiante universitario registre sus materias y entrega
 tiene pendiente y para cuándo, y no se le pasen los plazos del campus virtual.
 
 Proyecto final de **Desarrollo de Software II** (Universidad del Valle, 2026-2).
+Repositorio: <https://github.com/JuanMartinez6723/Aplicacion-REmember>
 
 ## Qué necesidad atiende
 
 Hay estudiantes que olvidan revisar las entregas publicadas en el campus virtual o las
 recuerdan tarde. Esta aplicación concentra sus entregas en un solo lugar, las ordena por
-fecha límite y muestra cuánto falta ("Vence hoy", "Vence mañana", "Vencida").
+fecha límite y muestra cuánto falta ("Vence hoy", "Vence mañana", "Vence en N días",
+"Vencida").
 
 ## Recorrido principal
 
@@ -17,63 +19,313 @@ fecha límite y muestra cuánto falta ("Vence hoy", "Vence mañana", "Vencida").
 2. Registrar una entrega de esa materia con su fecha límite.
 3. Consultar las entregas pendientes, de la más cercana a la más lejana.
 4. Editar una entrega o marcarla como completada.
-5. Cerrar y volver a abrir la aplicación: la información sigue guardada.
+5. Cerrar y volver a abrir la aplicación: la información sigue guardada (Supabase).
+
+Datos relacionados: **materias** y **entregas** (una materia tiene muchas entregas).
 
 ## Reglas de negocio
 
-- **R1.** La fecha límite debe ser posterior al momento actual.
-- **R2.** No se repite una entrega con el mismo título en la misma materia.
-- **R3.** Una entrega completada no se puede completar de nuevo ni editar.
+| Regla | Qué exige | Mensaje al usuario |
+|---|---|---|
+| **R1** | La fecha límite debe ser posterior al momento actual. Una fecha igual a "ahora" se rechaza. | "La fecha límite debe ser posterior al momento actual; elige una fecha futura." |
+| **R2** | No se repite una entrega con el mismo título en la misma materia (sin distinguir mayúsculas ni espacios sobrantes). | "Ya existe una entrega llamada "…" en esta materia." |
+| **R3** | Una entrega completada no se puede completar de nuevo ni editar. | "Esta entrega ya fue marcada como completada." / "No se puede editar una entrega que ya fue completada." |
 
-Ejemplos, mensajes y casos límite: ver [`docs/decisiones.md`](docs/decisiones.md).
+Ejemplos y casos límite: [`docs/decisiones.md`](docs/decisiones.md).
+Si el servicio de datos no responde, la pantalla lo explica ("No se pudo conectar con el
+servidor. Revisa tu conexión a internet e inténtalo de nuevo.") y ofrece **Reintentar**.
 
-## Estado actual
+## Estado del proyecto
 
 - [x] Reglas de negocio con pruebas automáticas (`lib/domain`, `test/domain`).
-- [ ] Guardado permanente con Supabase.
-- [ ] Pantallas del recorrido principal.
-- [ ] Integración continua (GitHub Actions) con artefacto.
-- [ ] Contenedor Docker, estado (`/health`) y registros.
-- [ ] Flujo de entrega continua documentado.
-
-> Este README se completa a medida que se terminan las etapas.
+- [x] Guardado permanente con Supabase.
+- [x] Pantallas del recorrido principal.
+- [x] Integración continua (GitHub Actions) con control de calidad y artefacto.
+- [x] Contenedor Docker, indicador de salud (`/health`) y registros.
+- [x] Flujo de entrega continua documentado (ver [Entrega continua](#entrega-continua-cd)).
+- [ ] Revisión técnica de un compañero en los Pull Requests (solicitada; ver [Flujo de trabajo](#flujo-de-trabajo)).
 
 ## Requisitos
 
-- [Flutter](https://docs.flutter.dev/install) (canal stable) y Chrome.
+- [Flutter](https://docs.flutter.dev/install) 3.50.3 (canal stable) y Chrome.
 - Git.
+- Docker (solo para ejecutar el contenedor).
+- Un proyecto gratuito de [Supabase](https://supabase.com).
 
-## Cómo ejecutar las pruebas
+## Cómo ejecutar
+
+### 1. Preparar la base de datos
+
+En Supabase abre **SQL Editor > New query**, pega el contenido de
+[`supabase/schema.sql`](supabase/schema.sql) y pulsa **Run**. Crea las tablas `materias` y
+`entregas`, los índices únicos y las políticas de acceso. Se puede volver a ejecutar.
+
+### 2. Configurar las claves (sin subirlas al repositorio)
+
+1. Copia `env.example.json` como `env.json`.
+2. Completa `SUPABASE_URL` y `SUPABASE_ANON_KEY` con la URL y la clave **publicable**
+   (anon / publishable) de tu proyecto. Nunca uses la clave `service_role` ni la secreta.
+
+`env.json` está en `.gitignore`: **no se sube al repositorio**.
+
+### 3. Ejecutar las pruebas
 
 ```
 flutter pub get
-flutter test
+flutter test --dart-define-from-file=env.json
 ```
 
-## Cómo configurar y ejecutar la aplicación
+Sin `env.json`, `flutter test` corre 43 pruebas y omite 3 (las que usan el Supabase real);
+con `env.json` corren las 46.
 
-> Disponible desde la etapa de integración con Supabase.
-
-1. Crear un proyecto en [Supabase](https://supabase.com) y ejecutar el script SQL de la
-   carpeta `supabase/` (se agrega en esa etapa).
-2. Copiar `env.example.json` como `env.json` y completar la URL y la clave `anon` del
-   proyecto. **`env.json` no se sube al repositorio** (está en `.gitignore`).
-3. Ejecutar:
+### 4. Ejecutar la aplicación
 
 ```
 flutter run -d chrome --dart-define-from-file=env.json
 ```
 
+### 5. Ejecutar con Docker
+
+La imagen no compila Flutter: empaqueta la carpeta `build/web` (la misma que produce el CI).
+
+```
+flutter build web --release --dart-define-from-file=env.json
+docker build -t recordatorios-web .
+docker run --rm -d -p 8080:8080 --name recordatorios recordatorios-web
+```
+
+- Aplicación: <http://localhost:8080>
+- Estado: <http://localhost:8080/health> (responde `200` con `{"estado":"ok"}`)
+- Salud del contenedor: `docker ps` muestra `(healthy)`
+- Registros del servidor: `docker logs recordatorios`
+- Detener: `docker stop recordatorios`
+
 ## Estructura
 
 ```
-lib/domain/   Modelos, reglas de negocio, reloj inyectable e interfaz del repositorio
-lib/data/     Implementaciones del repositorio (memoria para pruebas; Supabase)
-test/         Pruebas automáticas
-docs/         Decisiones técnicas, riesgos y plantilla de Pull Request
+lib/domain/   Modelos, reglas de negocio, reloj inyectable, interfaz del repositorio, registros
+lib/data/     Repositorios (memoria para pruebas; Supabase), configuración, registro en consola
+lib/app/      Pantallas y controlador
+test/         Pruebas automáticas (domain, app, integration)
+supabase/     Script SQL de la base de datos
+docs/         Decisiones y riesgos, backlog, plantilla de PR, evidencias (capturas)
+.github/      Flujo de integración continua
+Dockerfile, nginx.conf, .dockerignore   Contenedor
 ```
+
+## Pruebas
+
+| Grupo | Archivo | Riesgo que cubre | Cómo se identifica un fallo |
+|---|---|---|---|
+| Reglas R1, R2 y R3 (caso válido, rechazo y borde) | `test/domain/servicio_entregas_test.dart` (29) | **R-1**: errores en reglas que dependen de fecha y hora, y en las reglas de negocio | El paso "Control de calidad R-1" del CI se pone en rojo y el log nombra la prueba, p. ej. "R1 … borde: rechaza una fecha exactamente igual a ahora (failed)" |
+| Datos incompletos y consulta de pendientes | mismo archivo | Entradas vacías o inexistentes; orden de pendientes | Igual que arriba |
+| Etiquetas de plazo ("Vence hoy", "Vencida") con reloj fijo | mismo archivo y `test/app/formato_test.dart` | Textos que dependen de la hora actual | Igual que arriba |
+| **Interacción de componentes**: servicio + repositorio Supabase real (guarda, consulta, edita, completa, persistencia, R2 en la base) | `test/integration/repositorio_supabase_test.dart` (3 + 1) | Que las reglas y la base de datos se comporten igual; que los datos persistan | Falla "Pruebas completas" del CI (usa los secretos del repositorio) |
+| **Interacción de componentes**: pantalla + controlador + servicio + repositorio | `test/app/pantalla_pendientes_test.dart` (5) | Que el recorrido funcione de punta a punta en la interfaz (incluido el servicio caído y el reintento) | Falla "Pruebas completas" |
+| Registros sin datos sensibles | `test/domain/registro_test.dart` (5) y `test/integration/registro_servicio_no_disponible_test.dart` (1) | Fuga de títulos, nombres de materias o claves en los registros | Falla "Pruebas completas" |
+
+Total: 46 pruebas (43 sin `env.json`).
+
+## Integración continua (CI)
+
+Archivo: [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Se ejecuta en cada
+**Pull Request** y en cada **push a `main`**. Pasos, en orden:
+
+1. Obtener el código.
+2. Instalar Flutter 3.50.3.
+3. Instalar dependencias.
+4. **Análisis estático** (`flutter analyze --no-fatal-infos`): las advertencias y errores
+   detienen el flujo; los avisos informativos no.
+5. **Control de calidad R-1**: ejecuta primero las pruebas de la lógica de fechas y reglas
+   (`test/domain/servicio_entregas_test.dart`). Está atado al riesgo prioritario R-1 y
+   aparece como paso propio para que su fallo se vea de inmediato.
+6. **Pruebas completas**, con las claves de Supabase tomadas de los *secrets* del repositorio.
+7. **Construir la versión web** (`flutter build web --release`).
+8. **Registrar la versión del código**: escribe `build/web/version.txt` con `commit=<SHA>`.
+9. **Publicar el artefacto** `recordatorios-web-<SHA>` (carpeta `build/web`).
+
+Si un paso falla, los siguientes se omiten, el flujo queda en rojo y **no se publica
+artefacto**. Ninguna prueba está deshabilitada ni se salta en el CI.
+
+### Artefacto y su relación con el código
+
+- **Dónde está:** GitHub > pestaña **Actions** > la ejecución > sección **Artifacts**.
+- **Cómo se identifica:** el nombre lleva el SHA completo del commit, y dentro hay un
+  `version.txt` con el mismo SHA. En un Pull Request se usa el SHA de la rama del PR
+  (`github.event.pull_request.head.sha`), no el commit temporal de fusión que GitHub crea
+  para probarlo (en la primera ejecución el artefacto salió con ese SHA temporal, que no
+  existe en `git log`; se corrigió).
+- **Comprobación hecha sobre `main`** (commit `877b03a…`, "Merge pull request #7"):
+
+| Nombre del artefacto | `version.txt` | `git log -1 --format=%H` |
+|---|---|---|
+| ![artefacto](docs/evidencias/artifact-sha.png) | ![version.txt](docs/evidencias/version-txt.png) | ![git log](docs/evidencias/git-log-sha.png) |
+
+Los tres valores son `877b03a92b312002748012bb067bf54a46416c51`.
+
+### Ejecuciones exitosas
+
+![CI en verde](docs/evidencias/ci-verde.png)
+
+Otras ejecuciones en verde: [Docker](docs/evidencias/docker-verde.png) y
+[estado y registros](docs/evidencias/estado-registro-verde.png). Cada una produjo su artefacto.
+
+### Demostración de fallos del CI
+
+Se probó con una rama descartable (`prueba/fallo-ci`, Pull Request #5 "NO MERGEAR", cerrado
+sin fusionar y rama borrada). Se provocaron dos fallos distintos:
+
+1. **Código inalcanzable en R1** (`if (false) {`): el **análisis estático** lo detecta
+   (`warning • Dead code … servicio_entregas.dart:147:16`), el flujo se detiene allí y no se
+   ejecutan pruebas, construcción ni artefacto.
+   [Pasos](docs/evidencias/fallo-ci-analisis-pasos.png) ·
+   [Detalle](docs/evidencias/fallo-ci-analisis-detalle.png)
+2. **Cambio sutil en R1** (`isBefore` en lugar de `!isAfter`: acepta una fecha igual a
+   "ahora"): el análisis estático pasa, pero el **control de calidad R-1** falla con
+   "27 tests passed, 2 failed" (borde y mensaje), se omiten los pasos siguientes y no hay
+   artefacto.
+   [Error](docs/evidencias/fallo-ci-r1-error.png) ·
+   [Pasos](docs/evidencias/fallo-ci-r1-pasos.png) ·
+   [Sin artefacto](docs/evidencias/fallo-ci-r1-sin_artefacto.png)
+
+![Fallo del control R-1](docs/evidencias/fallo-ci-r1-error.png)
+
+## Configuración y secretos
+
+- **No hay secretos en el repositorio.** `env.json` está en `.gitignore`; solo se versiona
+  `env.example.json` con valores de ejemplo.
+- En el CI, la URL y la clave se leen de los *secrets* del repositorio de GitHub
+  (`SUPABASE_URL`, `SUPABASE_ANON_KEY`).
+- Se usa únicamente la clave **publicable** (anon) de Supabase, que por diseño es pública y
+  queda protegida por las políticas RLS de la base (decisión D4). Al compilar la versión web
+  se incrusta en el JavaScript; nunca se guarda como archivo en el repositorio ni en la imagen.
+- `.dockerignore` deja fuera `env.json` y el código fuente: la imagen solo recibe `build/web`
+  y `nginx.conf`. El contenedor corre sin privilegios de administrador (imagen
+  `nginx-unprivileged`).
+
+## Entrega continua (CD)
+
+Este proyecto **no despliega automáticamente** a un servidor: el flujo llega hasta tener un
+artefacto verificable y una imagen que se puede ejecutar. Lo que es automático y lo que
+requiere decisión humana:
+
+| Etapa | Automático | Requiere decisión | Control que la protege |
+|---|---|---|---|
+| Abrir un PR | El CI corre al instante | Quién lo abre y qué incluye | Plantilla de PR (problema, cambios, cómo comprobarlo, qué revisar) |
+| Verificación | Análisis estático, control R-1, pruebas completas, construcción | — | Si algo falla el flujo se detiene y no hay artefacto |
+| Revisión | — | Una persona revisa el PR y deja observaciones | Por convención no se fusiona con el CI en rojo; la revisión se pide en el PR (ver Flujo de trabajo). La protección de rama de GitHub no está activada: es una mejora pendiente |
+| Integración a `main` | El CI vuelve a correr y publica el artefacto de ese commit | Fusionar el PR (con "Create a merge commit") | El historial conserva las ramas, los commits y los PR |
+| Trazabilidad | El artefacto lleva el SHA en el nombre y en `version.txt` | — | Se puede comprobar con `git log` que el artefacto corresponde al código |
+| Contenedor | — | Construir y ejecutar la imagen a partir de `build/web` | `.dockerignore`, usuario sin privilegios, `HEALTHCHECK` |
+| Publicación en un servidor | No automatizada | Elegir el servidor y las claves de producción | Solo la clave publicable; las demás no existen en el proyecto |
+| Marcha atrás | — | Volver al artefacto o commit anterior (cada uno queda identificado por su SHA) | Artefactos por SHA; `main` solo avanza mediante PR |
+
+Costo de esta decisión: la imagen y la publicación son manuales, pero cada paso queda
+identificado por un SHA y se evita que una prueba en rojo llegue a `main` sin que alguien lo
+decida a conciencia.
+
+## Estado y registros (observabilidad)
+
+### Indicador de salud
+
+- `GET /health` (servido por nginx) responde `200` con `{"estado":"ok"}`.
+- El `HEALTHCHECK` de Docker lo consulta cada 30 s; `docker ps` muestra `(healthy)` o
+  `(unhealthy)`.
+- Solo confirma que el servidor web responde; **no consulta Supabase** (decisión consciente:
+  evita que una caída del servicio externo reinicie el contenedor; la falla de Supabase se ve
+  en la pantalla y en los registros de la aplicación).
+
+![Salud](docs/evidencias/docker-health.png)
+![docker ps](docs/evidencias/docker-ps-healthy.png)
+![Aplicación en Docker](docs/evidencias/docker-app-8080.png)
+
+### Registros útiles sin datos sensibles
+
+La aplicación escribe eventos en la consola del navegador, con fecha UTC, nivel y código:
+
+| Evento | Nivel | Datos que incluye |
+|---|---|---|
+| `aplicacion_iniciada`, `configuracion_incompleta` | INFO / ERROR | — |
+| `materia_registrada`, `entrega_registrada`, `entrega_editada`, `entrega_completada` | INFO | Solo el identificador (`entregaId`) |
+| `regla_rechazada` | ADVERTENCIA | `regla=R1/R2/R3` (y la operación en R3) |
+| `duplicado_rechazado_por_base_de_datos` | ADVERTENCIA | — |
+| `servicio_no_disponible` | ERROR | `tipo=conexion/tiempo_agotado/postgrest` y código |
+
+**Nunca** se registran títulos, nombres de materias, claves, la URL del servidor ni el texto
+de las excepciones. Una prueba automática lo verifica
+(`los registros nunca contienen títulos ni nombres de materias`).
+
+![Registros en funcionamiento normal](docs/evidencias/registro-sano.png)
+
+El contenedor solo registra peticiones de archivos estáticos:
+
+![Registros del contenedor](docs/evidencias/docker-logs.png)
+
+### Escenario de falla demostrado
+
+Se ejecutó la aplicación con una dirección de Supabase inexistente. La persona ve un mensaje
+comprensible con opción de reintentar, y la consola registra
+`ERROR servicio_no_disponible tipo=conexion` sin la dirección ni el texto del error. (Las
+líneas `Failed to load resource … ERR_NAME_NOT_RESOLVED` las escribe el propio navegador, no
+la aplicación.)
+
+![Falla de servicio](docs/evidencias/fallo_servicio-pantalla-consola.png)
+
+## Decisiones y riesgos
+
+Detalle completo, con beneficio y costo de cada decisión, en
+[`docs/decisiones.md`](docs/decisiones.md):
+
+- D1 Flutter + Supabase · D2 reloj inyectable · D3 repositorio como interfaz · D4 sin inicio de
+  sesión (RLS) · D5 qué pasa si Supabase no responde · D6 imagen Docker con nginx · D7 CI con
+  control de calidad y artefacto por SHA · D8 registros sin datos sensibles.
+- Riesgos R-1 a R-4. **Prioritario: R-1** (reglas que dependen de fecha y hora), atendido con
+  D2, pruebas con casos límite y el control de calidad R-1 en el CI.
 
 ## Flujo de trabajo
 
-Cada cambio se desarrolla en una rama propia y se integra mediante Pull Request, usando la
-plantilla de `docs/pull_request_template.md`.
+- Ramas por tema: `feature/…`, `docs/…`, `fix/…`; nunca se trabaja directo en `main`.
+- Commits pequeños y con mensaje descriptivo.
+- Todo cambio entra por Pull Request con la plantilla
+  [`docs/pull_request_template.md`](docs/pull_request_template.md): problema, cambios, cómo
+  comprobarlo y qué debe revisar la persona que revisa. Se fusiona con "Create a merge
+  commit" para conservar el historial.
+- Pull Requests destacados: #4 (integración continua), #5 (prueba de fallo del CI, cerrado
+  sin fusionar a propósito) y #7 (estado y registros); ver la pestaña *Pull requests*.
+- **Revisión técnica:** el proyecto lo desarrolla una sola persona; se pidió revisión a un
+  compañero externo. Para no frenar el avance, algunos PR se fusionaron con la revisión
+  todavía pendiente (con esa nota en el PR, y con el CI en verde). Sus observaciones y las
+  respuestas se registran en los comentarios de cada PR, y los ajustes se hacen en una rama
+  nueva a partir de `main` actualizada, no sobre ramas ya fusionadas.
+
+## Limitaciones conocidas
+
+- Sin inicio de sesión (D4): quien tenga la clave publicable podría leer o modificar datos.
+- No hay modo sin conexión: sin Supabase no se consulta ni se registra.
+- El plan gratuito de Supabase pausa los proyectos inactivos (R-3).
+- El camino del tiempo de espera de 10 s no tiene prueba automática (solo el rechazo de
+  conexión).
+- `flutter analyze` reporta 11 avisos informativos (8 por el cambio de
+  `package:flutter/material.dart` a `material_ui` y 3 de estilo en el código de registros);
+  no afectan el funcionamiento ni detienen el CI.
+- GitHub avisa que las acciones del CI usan Node.js 20 (en desuso); no afecta el resultado.
+- La publicación en un servidor no está automatizada (ver Entrega continua).
+
+## Evidencias
+
+Todas las capturas están en [`docs/evidencias/`](docs/evidencias/):
+
+| Qué demuestran | Archivos |
+|---|---|
+| CI en verde con artefacto | `ci-verde`, `docker-verde`, `estado-registro-verde` |
+| Artefacto ↔ commit | `artifact-sha`, `version-txt`, `git-log-sha` |
+| Fallo del análisis estático | `fallo-ci-analisis-pasos`, `fallo-ci-analisis-detalle` |
+| Fallo del control R-1 | `fallo-ci-r1-error`, `fallo-ci-r1-pasos`, `fallo-ci-r1-sin_artefacto` |
+| Contenedor sano | `docker-health`, `docker-ps-healthy`, `docker-app-8080`, `docker-logs` |
+| Registros y escenario de falla | `registro-sano`, `fallo_servicio-pantalla-consola` |
+
+## Mejoras futuras
+
+Ver [`docs/backlog.md`](docs/backlog.md): pantalla de detalle de la entrega, eliminar entregas,
+búsqueda y filtros, nivel de importancia, recordatorios en el celular, inicio de sesión, entre
+otras.
