@@ -83,6 +83,45 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
 - **Costo / limitación:** no hay modo sin conexión; sin servicio no se puede consultar ni
   registrar.
 
+### D6. La imagen Docker empaqueta la versión web ya compilada, servida con nginx
+
+- **Problema:** hay que ejecutar la aplicación en un contenedor, y el proyecto no tiene un
+  servidor propio donde publicar un endpoint de estado.
+- **Decisión:** la imagen (`nginxinc/nginx-unprivileged`) copia `build/web`, la misma carpeta
+  que produce el CI, y nginx sirve la aplicación y el endpoint `/health`. No se compila
+  Flutter dentro de Docker. `.dockerignore` deja fuera `env.json` y el código fuente.
+- **Beneficio:** imagen pequeña, sin el SDK de Flutter ni claves como archivo; el contenedor y
+  el artefacto del CI contienen exactamente lo mismo; corre sin privilegios de administrador.
+- **Costo / limitación:** antes de construir la imagen hay que compilar la versión web
+  (`flutter build web`). `/health` solo confirma que nginx responde: no consulta Supabase a
+  propósito, para que una caída del servicio externo no reinicie el contenedor.
+
+### D7. CI con un control de calidad atado a R-1 y artefacto identificado por SHA
+
+- **Problema:** una regla de fechas rota podía llegar a `main`, y un artefacto que no se pueda
+  relacionar con un commit no sirve como evidencia.
+- **Decisión:** el flujo ejecuta primero el análisis estático y luego las pruebas de reglas
+  como paso propio ("Control de calidad R-1"); solo si todo pasa construye y publica el
+  artefacto `recordatorios-web-<SHA>`, con un `version.txt` que repite el SHA. En un PR se usa
+  el SHA de la rama del PR y no el commit temporal de fusión que GitHub crea.
+- **Beneficio:** el fallo de R-1 se ve por nombre de paso y de prueba, no hay artefacto de
+  código roto, y el SHA permite comprobar con `git log` de dónde salió.
+- **Costo / limitación:** cada ejecución tarda cerca de 2 minutos; las pruebas con Supabase
+  real dependen de los *secrets* del repositorio. Se demostraron dos fallos (análisis estático
+  y R-1) en una rama descartable.
+
+### D8. Registros con eventos y códigos, sin datos de la persona
+
+- **Problema:** hace falta saber qué pasó cuando algo falla, sin filtrar títulos, nombres de
+  materias ni claves.
+- **Decisión:** una interfaz `Registro` (INFO / ADVERTENCIA / ERROR) con eventos de nombre fijo;
+  solo se escriben identificadores, el código de la regla (R1/R2/R3) y el tipo de falla del
+  servicio. Por defecto no escribe nada (pruebas); en la aplicación escribe en la consola.
+- **Beneficio:** se puede reconstruir un fallo sin exponer información de la persona; una
+  prueba automática verifica que los registros no contengan títulos ni nombres de materias.
+- **Costo / limitación:** los registros quedan en la consola del navegador (no hay un sistema
+  central) y un identificador solo se entiende consultando la base de datos.
+
 ## Riesgos
 
 | # | Riesgo | Tipo | Atención |
@@ -90,3 +129,13 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
 | R-1 | Errores en reglas que dependen de fecha y hora (**prioritario**) | Calidad | D2 y pruebas con casos límite |
 | R-2 | Claves de Supabase subidas al repositorio por error | Entrega | Archivo `env.json` fuera de Git; solo se versiona `env.example.json` |
 | R-3 | Proyecto de Supabase pausado por inactividad antes de la sustentación | Entrega | Usar la app antes de presentar; se puede reanudar desde el panel de Supabase |
+| R-4 | Un artefacto o imagen que no corresponde al código revisado (ocurrió: el primer artefacto del CI se nombró con un commit temporal) | Entrega | D7: nombre y `version.txt` con el SHA de la rama; comprobado contra `git log` |
+
+## Riesgo priorizado: R-1
+
+- **Decisión:** reloj inyectable (D2) + pruebas con casos límite (fecha igual a "ahora", un
+  minuto después) + control de calidad R-1 como paso propio del CI (D7).
+- **Beneficio:** una regla de fechas rota hace fallar el CI con el nombre de la prueba y no
+  produce artefacto. Se demostró cambiando `!isAfter` por `isBefore`: pasó el análisis
+  estático, pero fallaron 2 pruebas.
+- **Costo:** una dependencia más en el servicio y un paso más en cada ejecución del CI.
