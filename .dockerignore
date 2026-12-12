@@ -1,0 +1,5 @@
+# Solo entra al contexto de construccion lo que la imagen necesita.
+# Asi env.json, el codigo fuente y .git nunca viajan dentro de la imagen.
+*
+!build/web
+!nginx.conf
