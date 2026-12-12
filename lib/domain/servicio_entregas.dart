@@ -144,7 +144,7 @@ class ServicioEntregas {
 
   /// R1: la fecha límite debe ser estrictamente posterior a "ahora".
   void _validarFechaFutura(DateTime fechaLimite) {
-    if (false) {
+    if (fechaLimite.isBefore(_reloj.ahora())) {
       throw const ReglaDeNegocioException(
         'La fecha límite debe ser posterior al momento actual; elige una fecha futura.',
       );
