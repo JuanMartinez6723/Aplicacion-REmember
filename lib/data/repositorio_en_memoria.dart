@@ -1,0 +1,67 @@
+import '../domain/modelos.dart';
+import '../domain/repositorio_entregas.dart';
+
+/// Implementación en memoria del repositorio. Se usa en las pruebas y para
+/// desarrollar las primeras funciones antes de conectar la base de datos.
+class RepositorioEnMemoria implements RepositorioEntregas {
+  final List<Materia> _materias = [];
+  final List<Entrega> _entregas = [];
+  int _siguienteId = 1;
+
+  String _nuevoId() => '${_siguienteId++}';
+
+  @override
+  Future<List<Materia>> listarMaterias() async => List.of(_materias);
+
+  @override
+  Future<Materia?> buscarMateria(String id) async {
+    for (final materia in _materias) {
+      if (materia.id == id) return materia;
+    }
+    return null;
+  }
+
+  @override
+  Future<Materia> crearMateria(String nombre) async {
+    final materia = Materia(id: _nuevoId(), nombre: nombre);
+    _materias.add(materia);
+    return materia;
+  }
+
+  @override
+  Future<List<Entrega>> listarEntregas() async => List.of(_entregas);
+
+  @override
+  Future<Entrega?> buscarEntrega(String id) async {
+    for (final entrega in _entregas) {
+      if (entrega.id == id) return entrega;
+    }
+    return null;
+  }
+
+  @override
+  Future<Entrega> crearEntrega({
+    required String materiaId,
+    required String titulo,
+    required DateTime fechaLimite,
+  }) async {
+    final entrega = Entrega(
+      id: _nuevoId(),
+      materiaId: materiaId,
+      titulo: titulo,
+      fechaLimite: fechaLimite,
+    );
+    _entregas.add(entrega);
+    return entrega;
+  }
+
+  @override
+  Future<Entrega> actualizarEntrega(Entrega entrega) async {
+    final indice = _entregas.indexWhere((e) => e.id == entrega.id);
+    if (indice == -1) {
+      throw StateError('No existe la entrega ${entrega.id}');
+    }
+    _entregas[indice] = entrega;
+    return entrega;
+  }
+}

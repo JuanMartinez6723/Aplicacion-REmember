@@ -23,7 +23,7 @@ estudio sugeridos, notificaciones del navegador o del celular, importación del 
 
 | Regla | Ejemplo | Mensaje al usuario |
 |---|---|---|
-| **R1.** La fecha límite debe ser posterior al momento actual. | Con "ahora" = 6 dic 3:00 p. m.: 6 dic 1:00 p. m. se rechaza; 8 dic 11:59 p. m. se acepta. **Borde:** una fecha exactamente igual a "ahora" se rechaza; un minuto después se acepta. | "La fecha límite ya pasó; elige una fecha futura." |
+| **R1.** La fecha límite debe ser posterior al momento actual. | Con "ahora" = 6 dic 3:00 p. m.: 6 dic 1:00 p. m. se rechaza; 8 dic 11:59 p. m. se acepta. **Borde:** una fecha exactamente igual a "ahora" se rechaza; un minuto después se acepta. | "La fecha límite debe ser posterior al momento actual; elige una fecha futura." |
 | **R2.** No se repite una entrega con el mismo título en la misma materia (sin distinguir mayúsculas ni espacios sobrantes). | "Taller 1" y " taller 1 " en la misma materia: se rechaza. En otra materia: se acepta. | "Ya existe una entrega llamada "Taller 1" en esta materia." |
 | **R3.** Una entrega completada no se puede completar de nuevo ni editar. | Completar dos veces: se rechaza. Editar tras completar: se rechaza. | "Esta entrega ya fue marcada como completada." / "No se puede editar una entrega que ya fue completada." |
 

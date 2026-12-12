@@ -1,0 +1,23 @@
+import 'modelos.dart';
+
+/// Contrato de almacenamiento. La lógica de negocio solo conoce esta interfaz;
+/// hay una implementación en memoria (pruebas) y una con Supabase (producción).
+abstract class RepositorioEntregas {
+  Future<List<Materia>> listarMaterias();
+
+  Future<Materia?> buscarMateria(String id);
+
+  Future<Materia> crearMateria(String nombre);
+
+  Future<List<Entrega>> listarEntregas();
+
+  Future<Entrega?> buscarEntrega(String id);
+
+  Future<Entrega> crearEntrega({
+    required String materiaId,
+    required String titulo,
+    required DateTime fechaLimite,
+  });
+
+  Future<Entrega> actualizarEntrega(Entrega entrega);
+}
