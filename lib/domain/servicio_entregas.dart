@@ -1,0 +1,165 @@
+import 'errores.dart';
+import 'modelos.dart';
+import 'reloj.dart';
+import 'repositorio_entregas.dart';
+
+/// Reglas de negocio del recorrido principal:
+/// registrar materias y entregas, consultar pendientes, editar y completar.
+///
+/// Reglas:
+///  R1. La fecha límite debe ser posterior al momento actual.
+///  R2. No se repite una entrega con el mismo título en la misma materia.
+///  R3. Una entrega completada no se puede completar de nuevo ni editar.
+class ServicioEntregas {
+  final RepositorioEntregas _repositorio;
+  final Reloj _reloj;
+
+  ServicioEntregas(this._repositorio, this._reloj);
+
+  Future<Materia> registrarMateria(String nombre) async {
+    final limpio = nombre.trim();
+    if (limpio.isEmpty) {
+      throw const ReglaDeNegocioException(
+        'El nombre de la materia no puede estar vacío.',
+      );
+    }
+    final existentes = await _repositorio.listarMaterias();
+    final repetida = existentes.any(
+      (m) => _normalizar(m.nombre) == _normalizar(limpio),
+    );
+    if (repetida) {
+      throw ReglaDeNegocioException('Ya existe una materia llamada "$limpio".');
+    }
+    return _repositorio.crearMateria(limpio);
+  }
+
+  Future<List<Materia>> listarMaterias() => _repositorio.listarMaterias();
+
+  Future<Entrega> registrarEntrega({
+    required String materiaId,
+    required String titulo,
+    required DateTime fechaLimite,
+  }) async {
+    final tituloLimpio = _validarTitulo(titulo);
+    final materia = await _repositorio.buscarMateria(materiaId);
+    if (materia == null) {
+      throw const ReglaDeNegocioException(
+        'La materia seleccionada no existe. Elige o registra una materia.',
+      );
+    }
+    _validarFechaFutura(fechaLimite);
+    await _validarSinDuplicado(materiaId, tituloLimpio);
+    return _repositorio.crearEntrega(
+      materiaId: materiaId,
+      titulo: tituloLimpio,
+      fechaLimite: fechaLimite,
+    );
+  }
+
+  Future<Entrega> editarEntrega(
+    String id, {
+    String? titulo,
+    DateTime? fechaLimite,
+  }) async {
+    final actual = await _obtenerEntrega(id);
+    if (actual.completada) {
+      throw const ReglaDeNegocioException(
+        'No se puede editar una entrega que ya fue completada.',
+      );
+    }
+    final nuevoTitulo = titulo == null ? actual.titulo : _validarTitulo(titulo);
+    if (fechaLimite != null) {
+      _validarFechaFutura(fechaLimite);
+    }
+    await _validarSinDuplicado(actual.materiaId, nuevoTitulo, ignorarId: id);
+    return _repositorio.actualizarEntrega(
+      actual.copiarCon(titulo: nuevoTitulo, fechaLimite: fechaLimite),
+    );
+  }
+
+  /// Marca la entrega como completada. Se permite completar una entrega ya
+  /// vencida (entregar tarde es mejor que no registrar la entrega).
+  Future<Entrega> completarEntrega(String id) async {
+    final actual = await _obtenerEntrega(id);
+    if (actual.completada) {
+      throw const ReglaDeNegocioException(
+        'Esta entrega ya fue marcada como completada.',
+      );
+    }
+    return _repositorio.actualizarEntrega(actual.copiarCon(completada: true));
+  }
+
+  /// Entregas sin completar, de la fecha límite más cercana a la más lejana.
+  Future<List<Entrega>> pendientes() async {
+    final todas = await _repositorio.listarEntregas();
+    final pendientes = todas.where((e) => !e.completada).toList();
+    pendientes.sort((a, b) => a.fechaLimite.compareTo(b.fechaLimite));
+    return pendientes;
+  }
+
+  /// Texto corto para mostrar el estado del plazo dentro de la aplicación.
+  String etiquetaPlazo(Entrega entrega) {
+    final ahora = _reloj.ahora();
+    final limite = entrega.fechaLimite;
+    if (!limite.isAfter(ahora)) {
+      return 'Vencida';
+    }
+    final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+    final diaLimite = DateTime(limite.year, limite.month, limite.day);
+    final dias = diaLimite.difference(hoy).inDays;
+    if (dias == 0) return 'Vence hoy';
+    if (dias == 1) return 'Vence mañana';
+    return 'Vence en $dias días';
+  }
+
+  // ---------------------------------------------------------------- privados
+
+  Future<Entrega> _obtenerEntrega(String id) async {
+    final entrega = await _repositorio.buscarEntrega(id);
+    if (entrega == null) {
+      throw const ReglaDeNegocioException('La entrega indicada no existe.');
+    }
+    return entrega;
+  }
+
+  String _validarTitulo(String titulo) {
+    final limpio = titulo.trim();
+    if (limpio.isEmpty) {
+      throw const ReglaDeNegocioException(
+        'El título de la entrega no puede estar vacío.',
+      );
+    }
+    return limpio;
+  }
+
+  /// R1: la fecha límite debe ser estrictamente posterior a "ahora".
+  void _validarFechaFutura(DateTime fechaLimite) {
+    if (!fechaLimite.isAfter(_reloj.ahora())) {
+      throw const ReglaDeNegocioException(
+        'La fecha límite ya pasó; elige una fecha futura.',
+      );
+    }
+  }
+
+  /// R2: no se repite el título dentro de la misma materia.
+  Future<void> _validarSinDuplicado(
+    String materiaId,
+    String titulo, {
+    String? ignorarId,
+  }) async {
+    final entregas = await _repositorio.listarEntregas();
+    final repetida = entregas.any(
+      (e) =>
+          e.materiaId == materiaId &&
+          e.id != ignorarId &&
+          _normalizar(e.titulo) == _normalizar(titulo),
+    );
+    if (repetida) {
+      throw ReglaDeNegocioException(
+        'Ya existe una entrega llamada "$titulo" en esta materia.',
+      );
+    }
+  }
+
+  String _normalizar(String texto) => texto.trim().toLowerCase();
+}
