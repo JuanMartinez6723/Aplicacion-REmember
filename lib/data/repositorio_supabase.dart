@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/errores.dart';
 import '../domain/modelos.dart';
+import '../domain/registro.dart';
 import '../domain/repositorio_entregas.dart';
 
 /// Repositorio que guarda las materias y entregas en Supabase (Postgres).
@@ -25,8 +26,12 @@ class RepositorioSupabase implements RepositorioEntregas {
   );
 
   final SupabaseClient _cliente;
+  final Registro _registro;
 
-  RepositorioSupabase(this._cliente);
+  RepositorioSupabase(
+    this._cliente, {
+    Registro registro = const RegistroSilencioso(),
+  }) : _registro = registro;
 
   @override
   Future<List<Materia>> listarMaterias() {
@@ -139,14 +144,28 @@ class RepositorioSupabase implements RepositorioEntregas {
       rethrow;
     } on PostgrestException catch (e) {
       if (e.code == _codigoDuplicado) {
+        _registro.advertencia('duplicado_rechazado_por_base_de_datos');
         throw ReglaDeNegocioException(mensajeDuplicado);
       }
+      _registrarFallo('postgrest', codigo: e.code);
       throw ServicioNoDisponibleException(_mensajeSinConexion, causa: e);
     } on TimeoutException catch (e) {
+      _registrarFallo('tiempo_agotado');
       throw ServicioNoDisponibleException(_mensajeSinConexion, causa: e);
     } on Exception catch (e) {
+      _registrarFallo('conexion');
       throw ServicioNoDisponibleException(_mensajeSinConexion, causa: e);
     }
+  }
+
+  /// Registra el fallo del servicio externo solo con su tipo y código. No se
+  /// registra el mensaje de la excepción: puede incluir la dirección del
+  /// servidor o datos enviados.
+  void _registrarFallo(String tipo, {String? codigo}) {
+    _registro.error('servicio_no_disponible', {
+      'tipo': tipo,
+      if (codigo != null) 'codigo': codigo,
+    });
   }
 
   Materia _materiaDesde(Map<String, dynamic> fila) {

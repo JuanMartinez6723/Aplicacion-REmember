@@ -7,6 +7,7 @@ import 'app/pantalla_pendientes.dart';
 import 'app/pantalla_sin_configuracion.dart';
 import 'app/tema.dart';
 import 'data/configuracion.dart';
+import 'data/registro_consola.dart';
 import 'data/repositorio_supabase.dart';
 import 'domain/reloj.dart';
 import 'domain/servicio_entregas.dart';
@@ -36,9 +37,17 @@ class _EstadoAplicacionRecordatorios extends State<AplicacionRecordatorios> {
         ConfiguracionSupabase.url,
         ConfiguracionSupabase.clave,
       );
+      const registro = RegistroConsola();
+      registro.info('aplicacion_iniciada');
       _controlador = ControladorEntregas(
-        ServicioEntregas(RepositorioSupabase(cliente), const RelojSistema()),
+        ServicioEntregas(
+          RepositorioSupabase(cliente, registro: registro),
+          const RelojSistema(),
+          registro: registro,
+        ),
       );
+    } else {
+      const RegistroConsola().error('configuracion_incompleta');
     }
   }
 
