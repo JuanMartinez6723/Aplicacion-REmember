@@ -1,0 +1,145 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:recordatorios_entregas/data/configuracion.dart';
+import 'package:recordatorios_entregas/data/repositorio_supabase.dart';
+import 'package:recordatorios_entregas/domain/errores.dart';
+import 'package:recordatorios_entregas/domain/reloj.dart';
+import 'package:recordatorios_entregas/domain/servicio_entregas.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Pruebas de integración: el servicio de reglas trabajando con el repositorio
+/// real contra Supabase.
+///
+/// Se ejecutan solo si hay configuración:
+///   flutter test --dart-define-from-file=env.json
+/// Sin ella, el grupo se omite (y se indica el motivo). Cada prueba borra los
+/// datos que crea.
+void main() {
+  group(
+    'Servicio + repositorio Supabase (integración)',
+    skip: ConfiguracionSupabase.estaCompleta
+        ? false
+        : 'Sin configuración. Ejecuta con --dart-define-from-file=env.json',
+    () {
+      late SupabaseClient cliente;
+      late RelojFijo reloj;
+      late ServicioEntregas servicio;
+      final materiasCreadas = <String>[];
+
+      setUp(() {
+        cliente = SupabaseClient(
+          ConfiguracionSupabase.url,
+          ConfiguracionSupabase.clave,
+        );
+        reloj = RelojFijo(DateTime(2026, 12, 6, 15, 0));
+        servicio = ServicioEntregas(RepositorioSupabase(cliente), reloj);
+      });
+
+      tearDown(() async {
+        // Al borrar la materia se borran sus entregas (on delete cascade).
+        for (final id in materiasCreadas) {
+          await cliente.from('materias').delete().eq('id', id);
+        }
+        materiasCreadas.clear();
+      });
+
+      test('recorrido completo: guarda, consulta, edita y completa', () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final materia =
+            await servicio.registrarMateria('Prueba integración $sufijo');
+        materiasCreadas.add(materia.id);
+
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Taller $sufijo',
+          fechaLimite: DateTime(2026, 12, 8, 23, 59),
+        );
+        expect(entrega.fechaLimite, DateTime(2026, 12, 8, 23, 59));
+
+        final pendientes = await servicio.pendientes();
+        expect(pendientes.map((e) => e.id), contains(entrega.id));
+
+        final editada = await servicio.editarEntrega(
+          entrega.id,
+          titulo: 'Taller editado $sufijo',
+        );
+        expect(editada.titulo, 'Taller editado $sufijo');
+
+        await servicio.completarEntrega(entrega.id);
+        final despues = await servicio.pendientes();
+        expect(despues.map((e) => e.id), isNot(contains(entrega.id)));
+      });
+
+      test('los datos siguen ahí con una conexión nueva (persistencia)',
+          () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final materia =
+            await servicio.registrarMateria('Prueba persistencia $sufijo');
+        materiasCreadas.add(materia.id);
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Entrega $sufijo',
+          fechaLimite: DateTime(2026, 12, 9, 10, 0),
+        );
+
+        // Un cliente nuevo equivale a cerrar y volver a abrir la aplicación.
+        final otroCliente = SupabaseClient(
+          ConfiguracionSupabase.url,
+          ConfiguracionSupabase.clave,
+        );
+        final otroServicio =
+            ServicioEntregas(RepositorioSupabase(otroCliente), reloj);
+
+        final pendientes = await otroServicio.pendientes();
+        expect(pendientes.map((e) => e.id), contains(entrega.id));
+      });
+
+      test('R2 también la protege la base de datos si se salta el servicio',
+          () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final repositorio = RepositorioSupabase(cliente);
+        final materia =
+            await repositorio.crearMateria('Prueba duplicado $sufijo');
+        materiasCreadas.add(materia.id);
+        await repositorio.crearEntrega(
+          materiaId: materia.id,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+
+        await expectLater(
+          repositorio.crearEntrega(
+            materiaId: materia.id,
+            titulo: ' TALLER 1 ',
+            fechaLimite: DateTime(2026, 12, 9),
+          ),
+          throwsA(isA<ReglaDeNegocioException>()),
+        );
+      });
+    },
+  );
+
+  group('Servicio no disponible (no necesita Supabase real)', () {
+    test('si no hay conexión, avisa con un mensaje comprensible', () async {
+      // Puerto cerrado: simula que el servidor no responde.
+      final clienteSinServidor = SupabaseClient(
+        'http://127.0.0.1:9',
+        'clave-de-prueba',
+      );
+      final servicio = ServicioEntregas(
+        RepositorioSupabase(clienteSinServidor),
+        RelojFijo(DateTime(2026, 12, 6, 15, 0)),
+      );
+
+      await expectLater(
+        servicio.pendientes(),
+        throwsA(
+          isA<ServicioNoDisponibleException>().having(
+            (e) => e.mensaje,
+            'mensaje',
+            contains('No se pudo conectar'),
+          ),
+        ),
+      );
+    });
+  });
+}

@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:recordatorios_entregas/app/controlador_entregas.dart';
+import 'package:recordatorios_entregas/app/pantalla_pendientes.dart';
+import 'package:recordatorios_entregas/data/repositorio_en_memoria.dart';
+import 'package:recordatorios_entregas/domain/errores.dart';
+import 'package:recordatorios_entregas/domain/modelos.dart';
+import 'package:recordatorios_entregas/domain/reloj.dart';
+import 'package:recordatorios_entregas/domain/servicio_entregas.dart';
+
+const String _mensajeSinConexion =
+    'No se pudo conectar con el servidor. Revisa tu conexión a internet e '
+    'inténtalo de nuevo.';
+
+/// Repositorio que simula un servicio externo caído.
+class _RepositorioSinServicio extends RepositorioEnMemoria {
+  @override
+  Future<List<Materia>> listarMaterias() {
+    return Future.error(
+      const ServicioNoDisponibleException(_mensajeSinConexion),
+    );
+  }
+
+  @override
+  Future<List<Entrega>> listarEntregas() {
+    return Future.error(
+      const ServicioNoDisponibleException(_mensajeSinConexion),
+    );
+  }
+}
+
+Future<void> _mostrarPantalla(
+  WidgetTester tester,
+  ServicioEntregas servicio, {
+  ValueNotifier<ThemeMode>? modoTema,
+}) async {
+  final controlador = ControladorEntregas(servicio);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: PantallaPendientes(
+        controlador: controlador,
+        modoTema: modoTema ?? ValueNotifier(ThemeMode.dark),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  late RelojFijo reloj;
+  late ServicioEntregas servicio;
+
+  // "Ahora" fijo: 6 de diciembre de 2026, 3:00 p. m.
+  setUp(() {
+    reloj = RelojFijo(DateTime(2026, 12, 6, 15, 0));
+    servicio = ServicioEntregas(RepositorioEnMemoria(), reloj);
+  });
+
+  testWidgets('muestra las entregas pendientes con su materia y su plazo',
+      (tester) async {
+    final materia = await servicio.registrarMateria('Cálculo');
+    await servicio.registrarEntrega(
+      materiaId: materia.id,
+      titulo: 'Taller 1',
+      fechaLimite: DateTime(2026, 12, 7, 10, 0),
+    );
+
+    await _mostrarPantalla(tester, servicio);
+
+    expect(find.text('Taller 1'), findsOneWidget);
+    expect(find.text('Cálculo'), findsOneWidget);
+    expect(find.text('Vence mañana'), findsOneWidget);
+    expect(find.text('1 pendiente'), findsOneWidget);
+  });
+
+  testWidgets('sin entregas muestra un mensaje que invita a registrar',
+      (tester) async {
+    await _mostrarPantalla(tester, servicio);
+
+    expect(find.text('No tienes entregas pendientes'), findsOneWidget);
+  });
+
+  testWidgets('completar una entrega la saca de los pendientes',
+      (tester) async {
+    final materia = await servicio.registrarMateria('Cálculo');
+    await servicio.registrarEntrega(
+      materiaId: materia.id,
+      titulo: 'Taller 1',
+      fechaLimite: DateTime(2026, 12, 7, 10, 0),
+    );
+    await _mostrarPantalla(tester, servicio);
+
+    await tester.tap(find.byTooltip('Marcar como completada'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Marcar como completada?'), findsOneWidget);
+
+    await tester.tap(find.text('Sí, completar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Taller 1'), findsNothing);
+    expect(find.text('Entrega completada'), findsOneWidget);
+    expect(find.text('No tienes entregas pendientes'), findsOneWidget);
+  });
+
+  testWidgets('si el servicio no está disponible, lo explica y permite reintentar',
+      (tester) async {
+    final servicioCaido = ServicioEntregas(_RepositorioSinServicio(), reloj);
+
+    await _mostrarPantalla(tester, servicioCaido);
+
+    expect(find.text(_mensajeSinConexion), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets('el botón de tema cambia entre modo oscuro y claro',
+      (tester) async {
+    final modoTema = ValueNotifier(ThemeMode.dark);
+
+    await _mostrarPantalla(tester, servicio, modoTema: modoTema);
+    await tester.tap(find.byTooltip('Cambiar a modo claro'));
+    await tester.pumpAndSettle();
+
+    expect(modoTema.value, ThemeMode.light);
+    expect(find.byTooltip('Cambiar a modo oscuro'), findsOneWidget);
+  });
+}
