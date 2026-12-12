@@ -44,7 +44,7 @@ void main() {
           titulo: 'Taller 1',
           fechaLimite: DateTime(2026, 12, 6, 13, 0),
         ),
-        rechazoCon('ya pasó'),
+        rechazoCon('posterior al momento actual'),
       );
     });
 
@@ -55,7 +55,25 @@ void main() {
           titulo: 'Taller 1',
           fechaLimite: DateTime(2026, 12, 6, 15, 0),
         ),
-        rechazoCon('ya pasó'),
+        rechazoCon('posterior al momento actual'),
+      );
+    });
+
+    test('el mensaje explica que la fecha debe ser posterior a ahora', () async {
+      await expectLater(
+        servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 6, 15, 0),
+        ),
+        throwsA(
+          isA<ReglaDeNegocioException>().having(
+            (e) => e.mensaje,
+            'mensaje',
+            'La fecha límite debe ser posterior al momento actual; '
+                'elige una fecha futura.',
+          ),
+        ),
       );
     });
 
@@ -79,7 +97,7 @@ void main() {
           entrega.id,
           fechaLimite: DateTime(2026, 12, 5),
         ),
-        rechazoCon('ya pasó'),
+        rechazoCon('posterior al momento actual'),
       );
     });
   });
@@ -146,6 +164,50 @@ void main() {
       );
       expect(editada.fechaLimite, DateTime(2026, 12, 10));
     });
+
+    test('al editar permite usar un título que existe en otra materia',
+        () async {
+      final otra = await servicio.registrarMateria('Cálculo');
+      await servicio.registrarEntrega(
+        materiaId: otra.id,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 2',
+        fechaLimite: DateTime(2026, 12, 9),
+      );
+
+      final editada = await servicio.editarEntrega(
+        entrega.id,
+        titulo: 'Taller 1',
+      );
+
+      expect(editada.titulo, 'Taller 1');
+      expect(editada.materiaId, materiaId);
+    });
+
+    test('permite el mismo título en varias materias y conserva todas',
+        () async {
+      final calculo = await servicio.registrarMateria('Cálculo');
+      final fisica = await servicio.registrarMateria('Física');
+      for (final id in [materiaId, calculo.id, fisica.id]) {
+        await servicio.registrarEntrega(
+          materiaId: id,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+      }
+
+      final pendientes = await servicio.pendientes();
+
+      expect(pendientes, hasLength(3));
+      expect(
+        pendientes.map((e) => e.materiaId).toSet(),
+        {materiaId, calculo.id, fisica.id},
+      );
+    });
   });
 
   group('R3: una entrega completada no se completa ni se edita de nuevo', () {
@@ -185,6 +247,57 @@ void main() {
       );
     });
 
+    test('rechaza editar solo la fecha límite de una entrega completada',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      await servicio.completarEntrega(entrega.id);
+      await expectLater(
+        servicio.editarEntrega(
+          entrega.id,
+          fechaLimite: DateTime(2026, 12, 20),
+        ),
+        rechazoCon('ya fue completada'),
+      );
+    });
+
+    test('rechaza editar título y fecha a la vez en una entrega completada',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      await servicio.completarEntrega(entrega.id);
+      await expectLater(
+        servicio.editarEntrega(
+          entrega.id,
+          titulo: 'Otro título',
+          fechaLimite: DateTime(2026, 12, 20),
+        ),
+        rechazoCon('ya fue completada'),
+      );
+    });
+
+    test('R3 se evalúa antes que R1: completada con fecha pasada dice R3',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      await servicio.completarEntrega(entrega.id);
+      await expectLater(
+        servicio.editarEntrega(
+          entrega.id,
+          fechaLimite: DateTime(2026, 12, 1),
+        ),
+        rechazoCon('ya fue completada'),
+      );
+    });
     test('permite completar una entrega ya vencida', () async {
       final entrega = await servicio.registrarEntrega(
         materiaId: materiaId,
@@ -240,6 +353,18 @@ void main() {
         rechazoCon('no existe'),
       );
     });
+
+    test('rechaza editar una entrega dejando el título vacío', () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      await expectLater(
+        servicio.editarEntrega(entrega.id, titulo: '   '),
+        rechazoCon('título'),
+      );
+    });
   });
 
   group('Consulta de pendientes', () {
@@ -265,6 +390,24 @@ void main() {
       final pendientes = await servicio.pendientes();
 
       expect(pendientes.map((e) => e.id), [cercana.id, lejana.id]);
+    });
+
+    test('con la misma fecha límite las ordena por título', () async {
+      final fecha = DateTime(2026, 12, 9, 10, 0);
+      final b = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'B Proyecto',
+        fechaLimite: fecha,
+      );
+      final a = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'A Taller',
+        fechaLimite: fecha,
+      );
+
+      final pendientes = await servicio.pendientes();
+
+      expect(pendientes.map((e) => e.id), [a.id, b.id]);
     });
   });
 
@@ -292,6 +435,19 @@ void main() {
 
       reloj.avanzarA(DateTime(2026, 12, 6, 19, 0));
       expect(servicio.etiquetaPlazo(hoy), 'Vencida');
+    });
+
+    test('interpreta el día en hora local aunque la fecha llegue en UTC',
+        () async {
+      // 6 dic 9:00 p. m. en hora local, expresado en UTC (como lo devolvería
+      // una base de datos). Debe seguir siendo "hoy" en cualquier zona horaria.
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Entrega en UTC',
+        fechaLimite: DateTime(2026, 12, 6, 21, 0).toUtc(),
+      );
+
+      expect(servicio.etiquetaPlazo(entrega), 'Vence hoy');
     });
   });
 }

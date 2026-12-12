@@ -93,19 +93,29 @@ class ServicioEntregas {
   Future<List<Entrega>> pendientes() async {
     final todas = await _repositorio.listarEntregas();
     final pendientes = todas.where((e) => !e.completada).toList();
-    pendientes.sort((a, b) => a.fechaLimite.compareTo(b.fechaLimite));
+    pendientes.sort((a, b) {
+      final porFecha = a.fechaLimite.compareTo(b.fechaLimite);
+      if (porFecha != 0) return porFecha;
+      // Con la misma fecha límite se ordena por título, para que el orden
+      // siempre sea el mismo.
+      return _normalizar(a.titulo).compareTo(_normalizar(b.titulo));
+    });
     return pendientes;
   }
 
   /// Texto corto para mostrar el estado del plazo dentro de la aplicación.
+  ///
+  /// Las fechas se pasan a hora local antes de comparar los días: una base de
+  /// datos puede devolver las fechas en UTC, y en Colombia (UTC-5) una entrega
+  /// de las 9:00 p. m. de hoy sería "mañana" si se leyera el día en UTC.
   String etiquetaPlazo(Entrega entrega) {
-    final ahora = _reloj.ahora();
-    final limite = entrega.fechaLimite;
+    final ahora = _reloj.ahora().toLocal();
+    final limite = entrega.fechaLimite.toLocal();
     if (!limite.isAfter(ahora)) {
       return 'Vencida';
     }
-    final hoy = DateTime(ahora.year, ahora.month, ahora.day);
-    final diaLimite = DateTime(limite.year, limite.month, limite.day);
+    final hoy = DateTime.utc(ahora.year, ahora.month, ahora.day);
+    final diaLimite = DateTime.utc(limite.year, limite.month, limite.day);
     final dias = diaLimite.difference(hoy).inDays;
     if (dias == 0) return 'Vence hoy';
     if (dias == 1) return 'Vence mañana';
@@ -136,7 +146,7 @@ class ServicioEntregas {
   void _validarFechaFutura(DateTime fechaLimite) {
     if (!fechaLimite.isAfter(_reloj.ahora())) {
       throw const ReglaDeNegocioException(
-        'La fecha límite ya pasó; elige una fecha futura.',
+        'La fecha límite debe ser posterior al momento actual; elige una fecha futura.',
       );
     }
   }
