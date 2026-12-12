@@ -249,9 +249,14 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
       initialTime: TimeOfDay.fromDateTime(inicial),
     );
     if (hora == null || !mounted) return;
+    final elegida =
+        DateTime(dia.year, dia.month, dia.day, hora.hour, hora.minute);
     setState(() {
-      _fecha = DateTime(dia.year, dia.month, dia.day, hora.hour, hora.minute);
-      _fechaCambiada = true;
+      _fecha = elegida;
+      // Volver a elegir la fecha original no cuenta como cambio: así una
+      // entrega vencida puede editar su título sin que R1 rechace una fecha
+      // que la persona no quiso modificar.
+      _fechaCambiada = cambioLaFecha(widget.entrega?.fechaLimite, elegida);
       _error = null;
     });
   }
