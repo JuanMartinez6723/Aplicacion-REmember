@@ -1,5 +1,6 @@
 import 'errores.dart';
 import 'modelos.dart';
+import 'registro.dart';
 import 'reloj.dart';
 import 'repositorio_entregas.dart';
 
@@ -13,8 +14,13 @@ import 'repositorio_entregas.dart';
 class ServicioEntregas {
   final RepositorioEntregas _repositorio;
   final Reloj _reloj;
+  final Registro _registro;
 
-  ServicioEntregas(this._repositorio, this._reloj);
+  ServicioEntregas(
+    this._repositorio,
+    this._reloj, {
+    Registro registro = const RegistroSilencioso(),
+  }) : _registro = registro;
 
   Future<Materia> registrarMateria(String nombre) async {
     final limpio = nombre.trim();
@@ -30,7 +36,9 @@ class ServicioEntregas {
     if (repetida) {
       throw ReglaDeNegocioException('Ya existe una materia llamada "$limpio".');
     }
-    return _repositorio.crearMateria(limpio);
+    final creada = await _repositorio.crearMateria(limpio);
+    _registro.info('materia_registrada', {'materiaId': creada.id});
+    return creada;
   }
 
   Future<List<Materia>> listarMaterias() => _repositorio.listarMaterias();
@@ -49,11 +57,13 @@ class ServicioEntregas {
     }
     _validarFechaFutura(fechaLimite);
     await _validarSinDuplicado(materiaId, tituloLimpio);
-    return _repositorio.crearEntrega(
+    final creada = await _repositorio.crearEntrega(
       materiaId: materiaId,
       titulo: tituloLimpio,
       fechaLimite: fechaLimite,
     );
+    _registro.info('entrega_registrada', {'entregaId': creada.id});
+    return creada;
   }
 
   Future<Entrega> editarEntrega(
@@ -63,6 +73,10 @@ class ServicioEntregas {
   }) async {
     final actual = await _obtenerEntrega(id);
     if (actual.completada) {
+      _registro.advertencia('regla_rechazada', {
+        'regla': 'R3',
+        'operacion': 'editar',
+      });
       throw const ReglaDeNegocioException(
         'No se puede editar una entrega que ya fue completada.',
       );
@@ -72,9 +86,11 @@ class ServicioEntregas {
       _validarFechaFutura(fechaLimite);
     }
     await _validarSinDuplicado(actual.materiaId, nuevoTitulo, ignorarId: id);
-    return _repositorio.actualizarEntrega(
+    final editada = await _repositorio.actualizarEntrega(
       actual.copiarCon(titulo: nuevoTitulo, fechaLimite: fechaLimite),
     );
+    _registro.info('entrega_editada', {'entregaId': editada.id});
+    return editada;
   }
 
   /// Marca la entrega como completada. Se permite completar una entrega ya
@@ -82,11 +98,19 @@ class ServicioEntregas {
   Future<Entrega> completarEntrega(String id) async {
     final actual = await _obtenerEntrega(id);
     if (actual.completada) {
+      _registro.advertencia('regla_rechazada', {
+        'regla': 'R3',
+        'operacion': 'completar',
+      });
       throw const ReglaDeNegocioException(
         'Esta entrega ya fue marcada como completada.',
       );
     }
-    return _repositorio.actualizarEntrega(actual.copiarCon(completada: true));
+    final completada = await _repositorio.actualizarEntrega(
+      actual.copiarCon(completada: true),
+    );
+    _registro.info('entrega_completada', {'entregaId': completada.id});
+    return completada;
   }
 
   /// Entregas sin completar, de la fecha límite más cercana a la más lejana.
@@ -145,6 +169,7 @@ class ServicioEntregas {
   /// R1: la fecha límite debe ser estrictamente posterior a "ahora".
   void _validarFechaFutura(DateTime fechaLimite) {
     if (!fechaLimite.isAfter(_reloj.ahora())) {
+      _registro.advertencia('regla_rechazada', {'regla': 'R1'});
       throw const ReglaDeNegocioException(
         'La fecha límite debe ser posterior al momento actual; elige una fecha futura.',
       );
@@ -165,6 +190,7 @@ class ServicioEntregas {
           _normalizar(e.titulo) == _normalizar(titulo),
     );
     if (repetida) {
+      _registro.advertencia('regla_rechazada', {'regla': 'R2'});
       throw ReglaDeNegocioException(
         'Ya existe una entrega llamada "$titulo" en esta materia.',
       );
