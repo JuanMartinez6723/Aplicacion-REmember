@@ -9,8 +9,15 @@ jobs:
   construir-y-probar:
     runs-on: ubuntu-latest
     steps:
+      # Se compila exactamente el commit que se va a registrar: en un Pull
+      # Request, el commit de la rama de origen (no el commit temporal de
+      # fusion que GitHub usa por defecto). Para PR desde un fork, se toma el
+      # repositorio del fork.
       - name: Obtener el codigo
         uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Instalar Flutter
         uses: subosito/flutter-action@v2
@@ -27,6 +34,29 @@ jobs:
 
       - name: Control de calidad R-1 (logica de fechas y reglas)
         run: flutter test test/domain/servicio_entregas_test.dart
+
+      # Las pruebas con Supabase real solo corren si hay secretos. GitHub no los
+      # entrega en PR desde forks; en ese caso esas pruebas se omiten y este
+      # paso lo deja a la vista en vez de aparentar una validacion completa.
+      # En main (push) los secretos son obligatorios.
+      - name: Verificar si corren las pruebas con Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::warning title=Validacion parcial::Sin secretos se omiten las pruebas de integracion con Supabase real. Esto NO es una validacion completa, y el artefacto compilado no trae la configuracion de Supabase."
+            {
+              echo "### Validacion PARCIAL"
+              echo "No hay secretos disponibles (por ejemplo, un Pull Request desde un fork). Se omiten las pruebas de integracion con Supabase real; el artefacto no incluye la configuracion de Supabase."
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "${{ github.event_name }}" = "push" ]; then
+              echo "::error::En main las pruebas con Supabase son obligatorias y faltan los secretos."
+              exit 1
+            fi
+          else
+            echo "### Validacion completa: se ejecutan tambien las pruebas con Supabase real" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Pruebas completas
         env:
@@ -46,8 +76,18 @@ jobs:
           --dart-define=SUPABASE_URL=$SUPABASE_URL
           --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
 
+      # Registra el commit que realmente se compilo (git rev-parse HEAD) y
+      # falla si no es el esperado, para que el artefacto siempre se pueda
+      # relacionar con su codigo.
       - name: Registrar la version del codigo
-        run: echo "commit=${{ github.event.pull_request.head.sha || github.sha }}" > build/web/version.txt
+        run: |
+          SHA_USADO=$(git rev-parse HEAD)
+          SHA_ESPERADO="${{ github.event.pull_request.head.sha || github.sha }}"
+          if [ "$SHA_USADO" != "$SHA_ESPERADO" ]; then
+            echo "::error::El codigo compilado ($SHA_USADO) no es el commit esperado ($SHA_ESPERADO)"
+            exit 1
+          fi
+          echo "commit=$SHA_USADO" > build/web/version.txt
 
       - name: Publicar el artefacto
         uses: actions/upload-artifact@v4
