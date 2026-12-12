@@ -1,0 +1,117 @@
+import 'package:flutter/foundation.dart';
+
+import '../domain/errores.dart';
+import '../domain/modelos.dart';
+import '../domain/servicio_entregas.dart';
+
+/// Estado de la interfaz: materias, entregas pendientes y acciones.
+///
+/// Las acciones devuelven `null` si salieron bien o el mensaje que se debe
+/// mostrar a la persona si algo falló (regla de negocio, servicio caído...).
+class ControladorEntregas extends ChangeNotifier {
+  ControladorEntregas(this._servicio);
+
+  final ServicioEntregas _servicio;
+
+  static const String _mensajeInesperado =
+      'Ocurrió un error inesperado. Inténtalo de nuevo.';
+
+  List<Materia> _materias = const [];
+  List<Entrega> _pendientes = const [];
+  bool _cargando = false;
+  String? _errorDeCarga;
+
+  List<Materia> get materias => _materias;
+  List<Entrega> get pendientes => _pendientes;
+  bool get cargando => _cargando;
+  String? get errorDeCarga => _errorDeCarga;
+
+  String nombreMateria(String materiaId) {
+    for (final materia in _materias) {
+      if (materia.id == materiaId) return materia.nombre;
+    }
+    return 'Materia';
+  }
+
+  String etiquetaPlazo(Entrega entrega) => _servicio.etiquetaPlazo(entrega);
+
+  Future<void> cargar() async {
+    _cargando = true;
+    _errorDeCarga = null;
+    notifyListeners();
+    await _leer();
+    _cargando = false;
+    notifyListeners();
+  }
+
+  Future<(Materia?, String?)> registrarMateria(String nombre) async {
+    Materia? creada;
+    final error = await _intentar(() async {
+      creada = await _servicio.registrarMateria(nombre);
+    });
+    return (creada, error);
+  }
+
+  Future<String?> registrarEntrega({
+    required String materiaId,
+    required String titulo,
+    required DateTime fechaLimite,
+  }) {
+    return _intentar(() async {
+      await _servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: titulo,
+        fechaLimite: fechaLimite,
+      );
+    });
+  }
+
+  Future<String?> editarEntrega(
+    String id, {
+    String? titulo,
+    DateTime? fechaLimite,
+  }) {
+    return _intentar(() async {
+      await _servicio.editarEntrega(
+        id,
+        titulo: titulo,
+        fechaLimite: fechaLimite,
+      );
+    });
+  }
+
+  Future<String?> completarEntrega(String id) {
+    return _intentar(() async {
+      await _servicio.completarEntrega(id);
+    });
+  }
+
+  // ---------------------------------------------------------------- privados
+
+  Future<void> _leer() async {
+    try {
+      _materias = await _servicio.listarMaterias();
+      _pendientes = await _servicio.pendientes();
+      _errorDeCarga = null;
+    } on ServicioNoDisponibleException catch (e) {
+      _errorDeCarga = e.mensaje;
+    } catch (_) {
+      _errorDeCarga = _mensajeInesperado;
+    }
+  }
+
+  Future<String?> _intentar(Future<void> Function() accion) async {
+    try {
+      await accion();
+    } on ReglaDeNegocioException catch (e) {
+      return e.mensaje;
+    } on ServicioNoDisponibleException catch (e) {
+      return e.mensaje;
+    } catch (_) {
+      return _mensajeInesperado;
+    }
+    await _leer();
+    notifyListeners();
+    return null;
+  }
+}
