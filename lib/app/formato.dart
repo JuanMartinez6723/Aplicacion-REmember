@@ -29,3 +29,17 @@ String formatearFechaHora(DateTime fecha) {
   final minuto = fecha.minute.toString().padLeft(2, '0');
   return '${fecha.day} ${_meses[fecha.month - 1]} ${fecha.year}, $hora:$minuto';
 }
+
+/// Cuánto hace que se completó una entrega: "Completada hoy", "Completada
+/// ayer" o "Completada hace N días". Se comparan los días del calendario en
+/// hora local, no las horas transcurridas.
+String etiquetaCompletada(DateTime completada, DateTime ahora) {
+  final hecha = completada.toLocal();
+  final actual = ahora.toLocal();
+  final dias = DateTime.utc(actual.year, actual.month, actual.day)
+      .difference(DateTime.utc(hecha.year, hecha.month, hecha.day))
+      .inDays;
+  if (dias <= 0) return 'Completada hoy';
+  if (dias == 1) return 'Completada ayer';
+  return 'Completada hace $dias días';
+}

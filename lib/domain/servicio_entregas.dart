@@ -14,10 +14,16 @@ import 'repositorio_entregas.dart';
 ///  R4. Solo se pueden eliminar entregas pendientes; las completadas se
 ///      conservan como registro de lo que ya se hizo.
 ///
+/// Las entregas completadas en los últimos [diasDeHistorial] días se
+/// consultan con [completadasRecientes].
+///
 /// Además de las reglas, cada entrega puede llevar una descripción opcional
 /// (hasta [Entrega.maxDescripcion] caracteres) y un nivel de importancia
 /// (por defecto, media). Al completarla se guarda el momento en que ocurrió.
 class ServicioEntregas {
+  /// Cuántos días hacia atrás llega el historial de completadas.
+  static const int diasDeHistorial = 7;
+
   final RepositorioEntregas _repositorio;
   final Reloj _reloj;
   final Registro _registro;
@@ -166,6 +172,29 @@ class ServicioEntregas {
     });
     return pendientes;
   }
+
+  /// Entregas completadas en los últimos [diasDeHistorial] días, de la más
+  /// reciente a la más antigua. El límite se cuenta desde "ahora" con el reloj
+  /// inyectado: una completada hace exactamente 7 días todavía se incluye.
+  /// Una entrega completada sin fecha de completado no se puede ubicar en el
+  /// tiempo y no aparece.
+  Future<List<Entrega>> completadasRecientes() async {
+    final limite = _reloj.ahora().subtract(
+          const Duration(days: diasDeHistorial),
+        );
+    final todas = await _repositorio.listarEntregas();
+    final recientes = todas.where((e) {
+      final completadaEn = e.completadaEn;
+      return e.completada &&
+          completadaEn != null &&
+          !completadaEn.isBefore(limite);
+    }).toList();
+    recientes.sort((a, b) => b.completadaEn!.compareTo(a.completadaEn!));
+    return recientes;
+  }
+
+  /// El momento actual según el reloj de la aplicación.
+  DateTime get ahora => _reloj.ahora();
 
   /// Texto corto para mostrar el estado del plazo dentro de la aplicación.
   ///

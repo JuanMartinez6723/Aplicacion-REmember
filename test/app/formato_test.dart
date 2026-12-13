@@ -44,4 +44,29 @@ void main() {
       );
     });
   });
+
+  group('etiquetaCompletada', () {
+    final ahora = DateTime(2026, 12, 13, 0, 1);
+
+    test('el mismo día del calendario es "hoy"', () {
+      expect(
+        etiquetaCompletada(DateTime(2026, 12, 13, 0, 0), ahora),
+        'Completada hoy',
+      );
+    });
+
+    test('el día anterior es "ayer", aunque pasen solo dos minutos', () {
+      expect(
+        etiquetaCompletada(DateTime(2026, 12, 12, 23, 59), ahora),
+        'Completada ayer',
+      );
+    });
+
+    test('más días atrás dice cuántos', () {
+      expect(
+        etiquetaCompletada(DateTime(2026, 12, 10, 8, 0), ahora),
+        'Completada hace 3 días',
+      );
+    });
+  });
 }

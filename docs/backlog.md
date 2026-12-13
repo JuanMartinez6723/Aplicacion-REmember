@@ -12,9 +12,6 @@ Sin pendientes: el detalle de la entrega y eliminar entregas se hicieron en la s
 
 | Mejora | Qué cambia | Esfuerzo |
 |---|---|---|
-| Búsqueda por nombre | Solo interfaz y controlador. | Bajo |
-| Filtros por materia y por fecha | Solo interfaz y controlador. | Bajo |
-| Filtro por nivel de importancia | El nivel ya se guarda y se muestra (decisión D9); falta el filtro en la barra lateral. | Bajo |
 | Guardar la preferencia de tema (oscuro o claro) | Almacenamiento local en el dispositivo. | Bajo |
 | Tipografía Nunito incluida como recurso del proyecto | Archivo de fuente en `pubspec.yaml`; hoy se usa la fuente del sistema como alternativa. | Bajo |
 
@@ -27,13 +24,12 @@ Sin pendientes: el detalle de la entrega y eliminar entregas se hicieron en la s
 | Niveles de recordatorio según el olvido de la persona | Nuevas reglas de negocio y datos de uso. | Alto |
 | Bloques de estudio automáticos según el horario | Modelo de horarios y algoritmo de reparto. | Alto |
 | Importar el calendario del campus | Integración externa. La profesora indicó que se puede dejar fuera. | Alto |
-| Panel lateral desplegable | Navegación de la aplicación; sentido cuando existan más secciones. | Medio |
 | Inicio de sesión y cuentas | Cambia el modelo de seguridad (hoy decisión D4: sin inicio de sesión, clave anónima con RLS). Exige rehacer las políticas RLS por usuario y la pantalla de acceso. | Alto |
 | Compilar el APK en el CI | Paso adicional con Java y SDK de Android en GitHub Actions. | Medio |
 
 ## Deuda técnica
 
-- Migrar de `package:flutter/material.dart` a `package:material_ui/material_ui.dart`: `flutter analyze` reporta avisos informativos por el cambio de esta versión de Flutter (9 de este tipo). No afectan el funcionamiento.
+- Migrar de `package:flutter/material.dart` a `package:material_ui/material_ui.dart`: `flutter analyze` reporta avisos informativos por el cambio de esta versión de Flutter (14 de este tipo). No afectan el funcionamiento.
 - Corregir 3 avisos de estilo en el código de registros: `prefer_initializing_formals` (2) y `use_null_aware_elements` (1).
 - Actualizar las acciones del CI (`checkout`, `upload-artifact`): GitHub avisa que usan Node.js 20, en desuso.
 - Activar la protección de la rama `main` (exigir CI en verde y revisión antes de fusionar).

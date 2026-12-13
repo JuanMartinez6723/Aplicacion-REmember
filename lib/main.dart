@@ -3,7 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/controlador_entregas.dart';
-import 'app/pantalla_pendientes.dart';
+import 'app/pantalla_inicio.dart';
 import 'app/pantalla_sin_configuracion.dart';
 import 'app/tema.dart';
 import 'data/configuracion.dart';
@@ -74,7 +74,7 @@ class _EstadoAplicacionRecordatorios extends State<AplicacionRecordatorios> {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: controlador == null
               ? const PantallaSinConfiguracion()
-              : PantallaPendientes(
+              : PantallaInicio(
                   controlador: controlador,
                   modoTema: _modoTema,
                 ),

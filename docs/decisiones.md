@@ -156,6 +156,35 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
   editar y borrar entregas pendientes; solo las completadas quedan protegidas. Borrar una
   materia sigue borrando sus entregas en cascada, pero la aplicación no ofrece esa acción.
 
+### D11. Barra lateral, búsqueda, filtros y vista de Completadas
+
+- **Qué se decidió:** una barra lateral con la navegación (Pendientes y Completadas), la
+  búsqueda, los filtros y el cambio de tema. Es un panel desplegable: el mismo botón de menú
+  lo abre y lo cierra. En pantallas de 900 px o más empieza abierto y empuja el contenido; en
+  pantallas angostas (celular) empieza cerrado y se abre sobre el contenido (tocar fuera lo
+  cierra). Así la versión web y la del celular comparten la misma interfaz.
+- **Búsqueda arriba, filtros bajo demanda:** la búsqueda es lo primero del panel y filtra en
+  tiempo real, con cada letra. Las opciones de filtrado (materia, importancia, plazo) aparecen
+  al tocar la búsqueda y se pueden ocultar; si hay filtros activos al abrir el panel, se muestran.
+- **Filtros fuera de la barra:** la búsqueda y los filtros viven en la barra, pero lo activo se
+  muestra en la lista (etiquetas que se quitan de a una, "Mostrando N de M" y "Limpiar filtros")
+  y un contador sobre el botón de menú. Si no, la persona no notaría que la lista está filtrada.
+  Se guardan en el controlador, así que cerrar la barra no los borra.
+- **Lógica de filtrado en el dominio:** `FiltroEntregas` es un valor inmutable con su propia
+  prueba (sin tildes ni mayúsculas, bordes de cada rango de plazo). Los rangos son "Hoy",
+  "Próximos 7 días" y "Vencidas" y se calculan con el reloj inyectado (D2). El rango de plazo
+  solo se aplica a las pendientes; la búsqueda, la materia y la importancia valen para ambas vistas.
+- **Completadas = últimos 7 días:** `completadasRecientes()` usa `completada_en` (D9) y el reloj
+  inyectado; incluye lo completado hace exactamente 7 días y deja fuera un minuto más. Es un
+  registro temporal: lo anterior sigue en la base pero no se muestra. Cada tarjeta se despliega
+  en el mismo lugar y no tiene acciones (R3 y R4).
+- **Pantalla principal:** saludo de bienvenida ("Estas son tus tareas más cercanas") y todas las
+  pendientes ordenadas por fecha límite. No hay nombre de la persona porque no hay inicio de
+  sesión (D4).
+- **Costo / limitación:** la lista se filtra en memoria después de leer todas las entregas, lo
+  cual es suficiente para el volumen de una persona estudiante. Si crece, el filtrado
+  pasaría a la consulta en Supabase.
+
 ## Riesgos
 
 | # | Riesgo | Tipo | Atención |

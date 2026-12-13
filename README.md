@@ -25,8 +25,14 @@ fecha límite y muestra cuánto falta ("Vence hoy", "Vence mañana", "Vence en N
 1. Registrar una materia.
 2. Registrar una entrega de esa materia con su fecha límite.
 3. Consultar las entregas pendientes, de la más cercana a la más lejana.
-4. Editar una entrega o marcarla como completada.
-5. Cerrar y volver a abrir la aplicación: la información sigue guardada (Supabase).
+4. Abrir una entrega para ver su detalle (materia, plazo, fecha, importancia y descripción) y desde allí editarla, completarla o eliminarla (solo si está pendiente).
+5. Buscar y filtrar desde la barra lateral (por texto, materia, importancia y plazo) y revisar en "Completadas" lo que se hizo en los últimos 7 días.
+6. Cerrar y volver a abrir la aplicación: la información sigue guardada (Supabase).
+
+Cada entrega puede llevar una descripción opcional (hasta 500 caracteres) y un nivel de
+importancia (baja, media o alta; por defecto media). La barra lateral se despliega y se recoge con
+el mismo botón de menú (abierta de entrada en pantallas anchas, cerrada en el celular); arriba
+tiene la búsqueda en tiempo real y, al tocarla, se despliegan las opciones de filtrado.
 
 Datos relacionados: **materias** y **entregas** (una materia tiene muchas entregas).
 
@@ -83,8 +89,8 @@ flutter pub get
 flutter test --dart-define-from-file=env.json
 ```
 
-Sin `env.json`, `flutter test` corre 49 pruebas y omite 4 (las que usan el Supabase real);
-con `env.json` corren las 53.
+Sin `env.json`, `flutter test` corre 115 pruebas y omite 10 (las que usan el Supabase real);
+con `env.json` corren las 125.
 
 ### 4. Ejecutar la aplicación
 
@@ -125,14 +131,16 @@ Dockerfile, nginx.conf, .dockerignore   Contenedor
 
 | Grupo | Archivo | Riesgo que cubre | Cómo se identifica un fallo |
 |---|---|---|---|
-| Reglas R1, R2 y R3 (caso válido, rechazo y borde) | `test/domain/servicio_entregas_test.dart` (29) | **R-1**: errores en reglas que dependen de fecha y hora, y en las reglas de negocio | El paso "Control de calidad R-1" del CI se pone en rojo y el log nombra la prueba, p. ej. "R1 … borde: rechaza una fecha exactamente igual a ahora (failed)" |
-| Datos incompletos y consulta de pendientes | mismo archivo | Entradas vacías o inexistentes; orden de pendientes | Igual que arriba |
-| Etiquetas de plazo ("Vence hoy", "Vencida") con reloj fijo | mismo archivo y `test/app/formato_test.dart` (incluye la detección de si la fecha cambió al editar) | Textos que dependen de la hora actual | Igual que arriba |
-| **Interacción de componentes**: servicio + repositorio Supabase real (guarda, consulta, edita, completa, persistencia, R2 en la base) | `test/integration/repositorio_supabase_test.dart` (4 + 1) | Que las reglas y la base de datos se comporten igual; que los datos persistan | Falla "Pruebas completas" del CI (usa los secretos del repositorio) |
-| **Interacción de componentes**: pantalla + controlador + servicio + repositorio | `test/app/pantalla_pendientes_test.dart` (7) | Que el recorrido funcione de punta a punta en la interfaz (incluido el servicio caído y el reintento) | Falla "Pruebas completas" |
-| Registros sin datos sensibles | `test/domain/registro_test.dart` (5) y `test/integration/registro_servicio_no_disponible_test.dart` (1) | Fuga de títulos, nombres de materias o claves en los registros | Falla "Pruebas completas" |
+| Reglas R1 a R4 (caso válido, rechazo y borde) | `test/domain/servicio_entregas_test.dart` | **R-1**: errores en reglas que dependen de fecha y hora, y en las reglas de negocio | El paso "Control de calidad R-1" del CI se pone en rojo y el log nombra la prueba, p. ej. "R1 … borde: rechaza una fecha exactamente igual a ahora (failed)" |
+| Datos incompletos, consulta de pendientes, descripción, importancia y fecha de completado | mismo archivo | Entradas vacías o inexistentes; orden de pendientes; límites de la descripción | Igual que arriba |
+| Completadas de los últimos 7 días (bordes: 6 días, exactamente 7 días, un minuto antes) | mismo archivo | Que el historial cuente los días con el reloj inyectado | Igual que arriba |
+| Búsqueda y filtros (texto sin tildes, materia, importancia, rango de plazo y sus bordes) | `test/domain/filtro_entregas_test.dart` | Resultados equivocados al buscar o filtrar | Falla "Pruebas completas" |
+| Etiquetas de plazo ("Vence hoy", "Vencida") y de completado ("Completada hoy") con reloj fijo | `test/app/formato_test.dart` (incluye la detección de si la fecha cambió al editar) | Textos que dependen de la hora actual | Igual que arriba |
+| **Interacción de componentes**: servicio + repositorio Supabase real (guarda, consulta, edita, completa, elimina, persistencia, R2 y R4 en la base) | `test/integration/repositorio_supabase_test.dart` | Que las reglas y la base de datos se comporten igual; que los datos persistan | Falla "Pruebas completas" del CI (usa los secretos del repositorio) |
+| **Interacción de componentes**: pantalla + controlador + servicio + repositorio (lista, detalle, eliminar, barra lateral, búsqueda y filtros, completadas, servicio caído y reintento) | `test/app/pantalla_inicio_test.dart` | Que el recorrido funcione de punta a punta en la interfaz | Falla "Pruebas completas" |
+| Registros sin datos sensibles | `test/domain/registro_test.dart` y `test/integration/registro_servicio_no_disponible_test.dart` | Fuga de títulos, descripciones, nombres de materias o claves en los registros | Falla "Pruebas completas" |
 
-Total: 53 pruebas (49 sin `env.json`).
+Total: 125 pruebas (115 sin `env.json`; las 10 de integración con Supabase se omiten).
 
 ## Integración continua (CI)
 

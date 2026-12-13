@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../domain/errores.dart';
+import '../domain/filtro_entregas.dart';
 import '../domain/modelos.dart';
 import '../domain/servicio_entregas.dart';
 
@@ -18,12 +19,42 @@ class ControladorEntregas extends ChangeNotifier {
 
   List<Materia> _materias = const [];
   List<Entrega> _pendientes = const [];
+  List<Entrega> _completadas = const [];
+  FiltroEntregas _filtro = FiltroEntregas.ninguno;
   bool _cargando = false;
   String? _errorDeCarga;
   final Set<String> _completando = {};
 
   List<Materia> get materias => _materias;
+
+  /// Todas las pendientes, sin filtrar, de la fecha límite más cercana a la
+  /// más lejana.
   List<Entrega> get pendientes => _pendientes;
+
+  /// Completadas en los últimos 7 días, sin filtrar, de la más reciente a la
+  /// más antigua.
+  List<Entrega> get completadas => _completadas;
+
+  FiltroEntregas get filtro => _filtro;
+
+  /// Pendientes que cumplen la búsqueda y los filtros activos.
+  List<Entrega> get pendientesFiltradas => _filtro.aplicar(_pendientes, ahora);
+
+  /// Completadas que cumplen la búsqueda y los filtros (el rango de plazo no
+  /// se aplica a las completadas).
+  List<Entrega> get completadasFiltradas =>
+      _filtro.aplicar(_completadas, ahora, conPeriodo: false);
+
+  /// El momento actual según el reloj de la aplicación.
+  DateTime get ahora => _servicio.ahora;
+
+  void cambiarFiltro(FiltroEntregas filtro) {
+    _filtro = filtro;
+    notifyListeners();
+  }
+
+  void limpiarFiltros() => cambiarFiltro(FiltroEntregas.ninguno);
+
   bool get cargando => _cargando;
   String? get errorDeCarga => _errorDeCarga;
 
@@ -119,6 +150,7 @@ class ControladorEntregas extends ChangeNotifier {
     try {
       _materias = await _servicio.listarMaterias();
       _pendientes = await _servicio.pendientes();
+      _completadas = await _servicio.completadasRecientes();
       _errorDeCarga = null;
     } on ServicioNoDisponibleException catch (e) {
       _errorDeCarga = e.mensaje;
