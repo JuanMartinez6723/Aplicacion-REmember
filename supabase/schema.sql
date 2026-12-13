@@ -115,3 +115,53 @@ create policy "entregas_eliminar_pendientes"
 
 grant select, insert, update, delete on public.materias to anon;
 grant select, insert, update, delete on public.entregas to anon;
+
+-- Ampliación v3 (alcance acordado en el correo): horas estimadas, nivel de
+-- recordatorio, horario de clases y bloques de estudio. Todo es nuevo o con
+-- valores por defecto: la versión anterior de la aplicación sigue funcionando.
+alter table public.entregas
+  add column if not exists horas_estimadas integer
+    check (horas_estimadas is null or horas_estimadas between 1 and 80);
+
+alter table public.entregas
+  add column if not exists nivel_recordatorio text not null default 'normal'
+    check (nivel_recordatorio in ('suave', 'normal', 'intensivo'));
+
+create table if not exists public.horarios_clase (
+  id uuid primary key default gen_random_uuid(),
+  materia_id uuid not null references public.materias (id) on delete cascade,
+  dia_semana integer not null check (dia_semana between 1 and 7),
+  inicio_min integer not null check (inicio_min between 0 and 1439),
+  fin_min integer not null check (fin_min between 1 and 1440),
+  check (fin_min > inicio_min)
+);
+
+create table if not exists public.bloques_estudio (
+  id uuid primary key default gen_random_uuid(),
+  entrega_id uuid not null references public.entregas (id) on delete cascade,
+  inicio timestamptz not null,
+  fin timestamptz not null,
+  check (fin > inicio)
+);
+
+create unique index if not exists horarios_clase_unico
+  on public.horarios_clase (materia_id, dia_semana, inicio_min, fin_min);
+
+create unique index if not exists bloques_estudio_unico
+  on public.bloques_estudio (entrega_id, inicio);
+
+alter table public.horarios_clase enable row level security;
+alter table public.bloques_estudio enable row level security;
+
+drop policy if exists "horarios_todo" on public.horarios_clase;
+create policy "horarios_todo"
+  on public.horarios_clase for all to anon
+  using (true) with check (true);
+
+drop policy if exists "bloques_todo" on public.bloques_estudio;
+create policy "bloques_todo"
+  on public.bloques_estudio for all to anon
+  using (true) with check (true);
+
+grant select, insert, update, delete on public.horarios_clase to anon;
+grant select, insert, update, delete on public.bloques_estudio to anon;

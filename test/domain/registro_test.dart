@@ -106,7 +106,9 @@ void main() {
 
     expect(
       registro.entradas.any(
-        (e) => e.evento == 'entrega_completada' && e.datos['entregaId'] == entrega.id,
+        (e) =>
+            e.evento == 'entrega_completada' &&
+            e.datos['entregaId'] == entrega.id,
       ),
       isTrue,
     );
@@ -118,56 +120,62 @@ void main() {
     );
   });
 
-  test('eliminar una entrega pendiente deja un registro con su identificador',
-      () async {
-    final materia = await servicio.registrarMateria(materiaPrivada);
-    final entrega = await servicio.registrarEntrega(
-      materiaId: materia.id,
-      titulo: tituloPrivado,
-      fechaLimite: DateTime(2026, 12, 7, 10, 0),
-    );
+  test(
+    'eliminar una entrega pendiente deja un registro con su identificador',
+    () async {
+      final materia = await servicio.registrarMateria(materiaPrivada);
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materia.id,
+        titulo: tituloPrivado,
+        fechaLimite: DateTime(2026, 12, 7, 10, 0),
+      );
 
-    await servicio.eliminarEntrega(entrega.id);
+      await servicio.eliminarEntrega(entrega.id);
 
-    expect(
-      registro.entradas.any(
-        (e) =>
-            e.nivel == NivelRegistro.info &&
-            e.evento == 'entrega_eliminada' &&
-            e.datos['entregaId'] == entrega.id,
-      ),
-      isTrue,
-    );
-    expect(registro.texto, isNot(contains(tituloPrivado)));
-  });
+      expect(
+        registro.entradas.any(
+          (e) =>
+              e.nivel == NivelRegistro.info &&
+              e.evento == 'entrega_eliminada' &&
+              e.datos['entregaId'] == entrega.id,
+        ),
+        isTrue,
+      );
+      expect(registro.texto, isNot(contains(tituloPrivado)));
+    },
+  );
 
-  test('eliminar una entrega completada se registra con su código (R4)',
-      () async {
-    final materia = await servicio.registrarMateria(materiaPrivada);
-    final entrega = await servicio.registrarEntrega(
-      materiaId: materia.id,
-      titulo: tituloPrivado,
-      fechaLimite: DateTime(2026, 12, 7, 10, 0),
-    );
-    await servicio.completarEntrega(entrega.id);
+  test(
+    'eliminar una entrega completada se registra con su código (R4)',
+    () async {
+      final materia = await servicio.registrarMateria(materiaPrivada);
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materia.id,
+        titulo: tituloPrivado,
+        fechaLimite: DateTime(2026, 12, 7, 10, 0),
+      );
+      await servicio.completarEntrega(entrega.id);
 
-    await expectLater(
-      servicio.eliminarEntrega(entrega.id),
-      throwsA(isA<ReglaDeNegocioException>()),
-    );
+      await expectLater(
+        servicio.eliminarEntrega(entrega.id),
+        throwsA(isA<ReglaDeNegocioException>()),
+      );
 
-    expect(
-      registro.entradas.any(
-        (e) =>
-            e.nivel == NivelRegistro.advertencia &&
-            e.evento == 'regla_rechazada' &&
-            e.datos['regla'] == 'R4',
-      ),
-      isTrue,
-    );
-    expect(registro.entradas.any((e) => e.evento == 'entrega_eliminada'),
-        isFalse);
-  });
+      expect(
+        registro.entradas.any(
+          (e) =>
+              e.nivel == NivelRegistro.advertencia &&
+              e.evento == 'regla_rechazada' &&
+              e.datos['regla'] == 'R4',
+        ),
+        isTrue,
+      );
+      expect(
+        registro.entradas.any((e) => e.evento == 'entrega_eliminada'),
+        isFalse,
+      );
+    },
+  );
 
   test('los registros nunca contienen títulos, descripciones ni nombres de materias', () async {
     final materia = await servicio.registrarMateria(materiaPrivada);

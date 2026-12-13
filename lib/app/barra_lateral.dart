@@ -18,6 +18,7 @@ class BarraLateral extends StatefulWidget {
     required this.vista,
     required this.alElegirVista,
     required this.alAbrirMaterias,
+    required this.alAbrirHorario,
     required this.alAbrirAyuda,
   });
 
@@ -26,6 +27,7 @@ class BarraLateral extends StatefulWidget {
   final VistaInicio vista;
   final ValueChanged<VistaInicio> alElegirVista;
   final VoidCallback alAbrirMaterias;
+  final VoidCallback alAbrirHorario;
   final VoidCallback alAbrirAyuda;
 
   @override
@@ -203,6 +205,14 @@ class _EstadoBarraLateral extends State<BarraLateral> {
               ),
               const SizedBox(height: 4),
               _Destino(
+                llave: const Key('nav-horario'),
+                icono: Icons.schedule_outlined,
+                texto: 'Horario de clases',
+                cantidad: c.horarios.length,
+                alTocar: widget.alAbrirHorario,
+              ),
+              const SizedBox(height: 4),
+              _Destino(
                 llave: const Key('nav-ayuda'),
                 icono: Icons.help_outline,
                 texto: 'Acerca de / Ayuda',
@@ -268,8 +278,9 @@ class _Destino extends StatelessWidget {
               '$cantidad',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color:
-                    seleccionado ? esquema.primary : esquema.onSurfaceVariant,
+                color: seleccionado
+                    ? esquema.primary
+                    : esquema.onSurfaceVariant,
               ),
             ),
       onTap: alTocar,

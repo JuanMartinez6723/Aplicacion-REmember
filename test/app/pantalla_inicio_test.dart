@@ -127,8 +127,9 @@ void main() {
     servicio = ServicioEntregas(RepositorioEnMemoria(), reloj);
   });
 
-  testWidgets('muestra las entregas pendientes con su materia y su plazo',
-      (tester) async {
+  testWidgets('muestra las entregas pendientes con su materia y su plazo', (
+    tester,
+  ) async {
     final materia = await servicio.registrarMateria('Cálculo');
     await servicio.registrarEntrega(
       materiaId: materia.id,
@@ -144,15 +145,17 @@ void main() {
     expect(find.text('1 pendiente'), findsOneWidget);
   });
 
-  testWidgets('sin entregas muestra un mensaje que invita a registrar',
-      (tester) async {
+  testWidgets('sin entregas muestra un mensaje que invita a registrar', (
+    tester,
+  ) async {
     await _mostrarPantalla(tester, servicio);
 
     expect(find.text('No tienes entregas pendientes'), findsOneWidget);
   });
 
-  testWidgets('completar una entrega la saca de los pendientes',
-      (tester) async {
+  testWidgets('completar una entrega la saca de los pendientes', (
+    tester,
+  ) async {
     final materia = await servicio.registrarMateria('Cálculo');
     await servicio.registrarEntrega(
       materiaId: materia.id,
@@ -174,79 +177,86 @@ void main() {
     expect(find.text('No tienes entregas pendientes'), findsOneWidget);
   });
 
-  testWidgets('si el servicio no está disponible, lo explica y permite reintentar',
-      (tester) async {
-    final servicioCaido = ServicioEntregas(_RepositorioSinServicio(), reloj);
+  testWidgets(
+    'si el servicio no está disponible, lo explica y permite reintentar',
+    (tester) async {
+      final servicioCaido = ServicioEntregas(_RepositorioSinServicio(), reloj);
 
-    await _mostrarPantalla(tester, servicioCaido);
+      await _mostrarPantalla(tester, servicioCaido);
 
-    expect(find.text(_mensajeSinConexion), findsOneWidget);
-    expect(find.text('Reintentar'), findsOneWidget);
-  });
-
-  testWidgets('al reintentar con el servicio recuperado, se cargan las entregas',
-      (tester) async {
-    final repositorio = _RepositorioIntermitente();
-    final servicioIntermitente = ServicioEntregas(repositorio, reloj);
-    final materia = await servicioIntermitente.registrarMateria('Cálculo');
-    await servicioIntermitente.registrarEntrega(
-      materiaId: materia.id,
-      titulo: 'Taller 1',
-      fechaLimite: DateTime(2026, 12, 7, 10, 0),
-    );
-    repositorio.caido = true;
-
-    await _mostrarPantalla(tester, servicioIntermitente);
-    expect(find.text(_mensajeSinConexion), findsOneWidget);
-    expect(find.text('Taller 1'), findsNothing);
-
-    // El servicio vuelve a estar disponible y la persona pulsa "Reintentar".
-    repositorio.caido = false;
-    await tester.tap(find.text('Reintentar'));
-    await tester.pumpAndSettle();
-
-    expect(find.text(_mensajeSinConexion), findsNothing);
-    expect(find.text('Reintentar'), findsNothing);
-    expect(find.text('Taller 1'), findsOneWidget);
-    expect(find.text('Cálculo'), findsOneWidget);
-  });
+      expect(find.text(_mensajeSinConexion), findsOneWidget);
+      expect(find.text('Reintentar'), findsOneWidget);
+    },
+  );
 
   testWidgets(
-      'mientras se completa una entrega, su botón queda deshabilitado y no se '
-      'repite la petición', (tester) async {
-    final repositorio = _RepositorioLento();
-    final servicioLento = ServicioEntregas(repositorio, reloj);
-    final materia = await servicioLento.registrarMateria('Cálculo');
-    await servicioLento.registrarEntrega(
-      materiaId: materia.id,
-      titulo: 'Taller 1',
-      fechaLimite: DateTime(2026, 12, 7, 10, 0),
-    );
-    await _mostrarPantalla(tester, servicioLento);
+    'al reintentar con el servicio recuperado, se cargan las entregas',
+    (tester) async {
+      final repositorio = _RepositorioIntermitente();
+      final servicioIntermitente = ServicioEntregas(repositorio, reloj);
+      final materia = await servicioIntermitente.registrarMateria('Cálculo');
+      await servicioIntermitente.registrarEntrega(
+        materiaId: materia.id,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 7, 10, 0),
+      );
+      repositorio.caido = true;
 
-    await _abrirDetalle(tester, 'Taller 1');
-    repositorio.pausa = Completer<void>();
-    await tester.tap(find.text('Completar entrega'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sí, completar'));
-    // La petición arrancó y sigue en espera.
-    await tester.pump(const Duration(milliseconds: 500));
+      await _mostrarPantalla(tester, servicioIntermitente);
+      expect(find.text(_mensajeSinConexion), findsOneWidget);
+      expect(find.text('Taller 1'), findsNothing);
 
-    final boton = tester.widget<FilledButton>(
-      find.byKey(const Key('boton-completar')),
-    );
-    expect(boton.onPressed, isNull);
+      // El servicio vuelve a estar disponible y la persona pulsa "Reintentar".
+      repositorio.caido = false;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
 
-    repositorio.pausa!.complete();
-    await tester.pumpAndSettle();
+      expect(find.text(_mensajeSinConexion), findsNothing);
+      expect(find.text('Reintentar'), findsNothing);
+      expect(find.text('Taller 1'), findsOneWidget);
+      expect(find.text('Cálculo'), findsOneWidget);
+    },
+  );
 
-    expect(repositorio.actualizaciones, 1);
-    expect(find.text('Entrega completada'), findsOneWidget);
-    expect(find.text('Taller 1'), findsNothing);
-  });
+  testWidgets(
+    'mientras se completa una entrega, su botón queda deshabilitado y no se '
+    'repite la petición',
+    (tester) async {
+      final repositorio = _RepositorioLento();
+      final servicioLento = ServicioEntregas(repositorio, reloj);
+      final materia = await servicioLento.registrarMateria('Cálculo');
+      await servicioLento.registrarEntrega(
+        materiaId: materia.id,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 7, 10, 0),
+      );
+      await _mostrarPantalla(tester, servicioLento);
 
-  testWidgets('la tarjeta muestra la importancia de la entrega',
-      (tester) async {
+      await _abrirDetalle(tester, 'Taller 1');
+      repositorio.pausa = Completer<void>();
+      await tester.tap(find.text('Completar entrega'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sí, completar'));
+      // La petición arrancó y sigue en espera.
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final boton = tester.widget<FilledButton>(
+        find.byKey(const Key('boton-completar')),
+      );
+      expect(boton.onPressed, isNull);
+
+      repositorio.pausa!.complete();
+      await tester.pumpAndSettle();
+
+      expect(repositorio.actualizaciones, 1);
+      expect(find.text('Entrega completada'), findsOneWidget);
+      expect(find.text('Taller 1'), findsNothing);
+    },
+  );
+
+  testWidgets('la tarjeta muestra la importancia de la entrega', (
+    tester,
+  ) async {
     final materia = await servicio.registrarMateria('Cálculo');
     await servicio.registrarEntrega(
       materiaId: materia.id,
@@ -261,59 +271,66 @@ void main() {
   });
 
   testWidgets(
-      'editar muestra la descripción y la importancia guardadas y permite '
-      'cambiarlas', (tester) async {
-    final materia = await servicio.registrarMateria('Cálculo');
-    await servicio.registrarEntrega(
-      materiaId: materia.id,
-      titulo: 'Taller 1',
-      fechaLimite: DateTime(2026, 12, 7, 10, 0),
-      descripcion: 'Leer el capítulo 3',
-      importancia: Importancia.alta,
-    );
-    await _mostrarPantalla(tester, servicio);
+    'editar muestra la descripción y la importancia guardadas y permite '
+    'cambiarlas',
+    (tester) async {
+      final materia = await servicio.registrarMateria('Cálculo');
+      await servicio.registrarEntrega(
+        materiaId: materia.id,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 7, 10, 0),
+        descripcion: 'Leer el capítulo 3',
+        importancia: Importancia.alta,
+      );
+      await _mostrarPantalla(tester, servicio);
 
-    await _abrirDetalle(tester, 'Taller 1');
-    await tester.tap(find.text('Editar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Editar entrega'), findsOneWidget);
-    expect(find.text('Leer el capítulo 3'), findsOneWidget);
-    final alta = tester.widget<ChoiceChip>(
-      find.widgetWithText(ChoiceChip, 'Alta'),
-    );
-    expect(alta.selected, isTrue);
+      await _abrirDetalle(tester, 'Taller 1');
+      await tester.tap(find.text('Editar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar entrega'), findsOneWidget);
+      expect(find.text('Leer el capítulo 3'), findsOneWidget);
+      final alta = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Alta'),
+      );
+      expect(alta.selected, isTrue);
 
-    await tester.enterText(find.byType(TextField).at(1), 'Leer el capítulo 4');
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Baja'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Guardar'));
-    await tester.tap(find.text('Guardar'));
-    await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).at(1),
+        'Leer el capítulo 4',
+      );
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Baja'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Guardar'));
+      await tester.tap(find.text('Guardar'));
+      await tester.pumpAndSettle();
 
-    final guardada = (await servicio.pendientes()).single;
-    expect(guardada.descripcion, 'Leer el capítulo 4');
-    expect(guardada.importancia, Importancia.baja);
-  });
+      final guardada = (await servicio.pendientes()).single;
+      expect(guardada.descripcion, 'Leer el capítulo 4');
+      expect(guardada.importancia, Importancia.baja);
+    },
+  );
 
-  testWidgets('en una entrega sin importancia elegida, el formulario marca Media',
-      (tester) async {
-    final materia = await servicio.registrarMateria('Cálculo');
-    await servicio.registrarEntrega(
-      materiaId: materia.id,
-      titulo: 'Taller 1',
-      fechaLimite: DateTime(2026, 12, 7, 10, 0),
-    );
-    await _mostrarPantalla(tester, servicio);
+  testWidgets(
+    'en una entrega sin importancia elegida, el formulario marca Media',
+    (tester) async {
+      final materia = await servicio.registrarMateria('Cálculo');
+      await servicio.registrarEntrega(
+        materiaId: materia.id,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 7, 10, 0),
+      );
+      await _mostrarPantalla(tester, servicio);
 
-    await _abrirDetalle(tester, 'Taller 1');
-    await tester.tap(find.text('Editar'));
-    await tester.pumpAndSettle();
+      await _abrirDetalle(tester, 'Taller 1');
+      await tester.tap(find.text('Editar'));
+      await tester.pumpAndSettle();
 
-    final media = tester.widget<ChoiceChip>(
-      find.widgetWithText(ChoiceChip, 'Media'),
-    );
-    expect(media.selected, isTrue);
-  });
+      final media = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Media'),
+      );
+      expect(media.selected, isTrue);
+    },
+  );
 
   testWidgets('las tarjetas ya no tienen botón de completar', (tester) async {
     final materia = await servicio.registrarMateria('Cálculo');
@@ -329,30 +346,32 @@ void main() {
     expect(find.text('Completar entrega'), findsNothing);
   });
 
-  testWidgets('al tocar una entrega se abre su detalle con toda la información',
-      (tester) async {
-    final materia = await servicio.registrarMateria('Cálculo');
-    await servicio.registrarEntrega(
-      materiaId: materia.id,
-      titulo: 'Taller 1',
-      fechaLimite: DateTime(2026, 12, 7, 10, 0),
-      descripcion: 'Leer el capítulo 3',
-      importancia: Importancia.alta,
-    );
-    await _mostrarPantalla(tester, servicio);
+  testWidgets(
+    'al tocar una entrega se abre su detalle con toda la información',
+    (tester) async {
+      final materia = await servicio.registrarMateria('Cálculo');
+      await servicio.registrarEntrega(
+        materiaId: materia.id,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 7, 10, 0),
+        descripcion: 'Leer el capítulo 3',
+        importancia: Importancia.alta,
+      );
+      await _mostrarPantalla(tester, servicio);
 
-    await _abrirDetalle(tester, 'Taller 1');
+      await _abrirDetalle(tester, 'Taller 1');
 
-    expect(find.text('Detalle de la entrega'), findsOneWidget);
-    expect(find.text('Taller 1'), findsOneWidget);
-    expect(find.text('Cálculo'), findsOneWidget);
-    expect(find.text('Vence mañana'), findsOneWidget);
-    expect(find.text('Alta'), findsOneWidget);
-    expect(find.text('Leer el capítulo 3'), findsOneWidget);
-    expect(find.text('Completar entrega'), findsOneWidget);
-    expect(find.text('Editar'), findsOneWidget);
-    expect(find.text('Eliminar'), findsOneWidget);
-  });
+      expect(find.text('Detalle de la entrega'), findsOneWidget);
+      expect(find.text('Taller 1'), findsOneWidget);
+      expect(find.text('Cálculo'), findsOneWidget);
+      expect(find.text('Vence mañana'), findsOneWidget);
+      expect(find.text('Alta'), findsOneWidget);
+      expect(find.text('Leer el capítulo 3'), findsOneWidget);
+      expect(find.text('Completar entrega'), findsOneWidget);
+      expect(find.text('Editar'), findsOneWidget);
+      expect(find.text('Eliminar'), findsOneWidget);
+    },
+  );
 
   testWidgets('sin descripción, el detalle lo indica', (tester) async {
     final materia = await servicio.registrarMateria('Cálculo');
@@ -369,8 +388,9 @@ void main() {
     expect(find.text('Media'), findsOneWidget);
   });
 
-  testWidgets('eliminar una entrega pide confirmación y la quita de la lista',
-      (tester) async {
+  testWidgets('eliminar una entrega pide confirmación y la quita de la lista', (
+    tester,
+  ) async {
     final materia = await servicio.registrarMateria('Cálculo');
     await servicio.registrarEntrega(
       materiaId: materia.id,
@@ -393,8 +413,9 @@ void main() {
     expect(await servicio.pendientes(), isEmpty);
   });
 
-  testWidgets('si se cancela la confirmación, la entrega no se elimina',
-      (tester) async {
+  testWidgets('si se cancela la confirmación, la entrega no se elimina', (
+    tester,
+  ) async {
     final materia = await servicio.registrarMateria('Cálculo');
     await servicio.registrarEntrega(
       materiaId: materia.id,
@@ -414,8 +435,9 @@ void main() {
     expect((await servicio.pendientes()).length, 1);
   });
 
-  testWidgets('el interruptor de tema de la barra lateral cambia el modo',
-      (tester) async {
+  testWidgets('el interruptor de tema de la barra lateral cambia el modo', (
+    tester,
+  ) async {
     final modoTema = ValueNotifier(ThemeMode.dark);
 
     await _mostrarPantalla(tester, servicio, modoTema: modoTema);
@@ -426,8 +448,9 @@ void main() {
     expect(modoTema.value, ThemeMode.light);
   });
 
-  testWidgets('la pantalla principal da la bienvenida y explica la lista',
-      (tester) async {
+  testWidgets('la pantalla principal da la bienvenida y explica la lista', (
+    tester,
+  ) async {
     final materia = await servicio.registrarMateria('Cálculo');
     await servicio.registrarEntrega(
       materiaId: materia.id,
@@ -452,8 +475,9 @@ void main() {
     expect(logo.dy, lessThan(100));
   });
 
-  testWidgets('en pantallas angostas el logo se reduce al ícono',
-      (tester) async {
+  testWidgets('en pantallas angostas el logo se reduce al ícono', (
+    tester,
+  ) async {
     await _mostrarPantalla(tester, servicio, tamano: const Size(400, 800));
 
     expect(find.text('REmember'), findsNothing);
@@ -502,30 +526,35 @@ void main() {
       expect(find.widgetWithText(ChoiceChip, 'Media'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Baja'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Hoy'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Próximos 7 días'), findsOneWidget);
+      expect(
+        find.widgetWithText(ChoiceChip, 'Próximos 7 días'),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(ChoiceChip, 'Vencidas'), findsOneWidget);
       expect(find.byKey(const Key('interruptor-tema')), findsOneWidget);
     });
 
     testWidgets(
-        'la búsqueda no distingue mayúsculas ni tildes y se muestra fuera de '
-        'la barra', (tester) async {
-      await sembrar();
-      await _mostrarPantalla(tester, servicio);
+      'la búsqueda no distingue mayúsculas ni tildes y se muestra fuera de '
+      'la barra',
+      (tester) async {
+        await sembrar();
+        await _mostrarPantalla(tester, servicio);
 
-      await _abrirBarra(tester);
-      await tester.enterText(
-        find.byKey(const Key('campo-busqueda')),
-        'FISICA',
-      );
-      await tester.pumpAndSettle();
-      await _cerrarBarra(tester);
+        await _abrirBarra(tester);
+        await tester.enterText(
+          find.byKey(const Key('campo-busqueda')),
+          'FISICA',
+        );
+        await tester.pumpAndSettle();
+        await _cerrarBarra(tester);
 
-      expect(find.text('Informe de física'), findsOneWidget);
-      expect(find.text('Taller de cálculo'), findsNothing);
-      expect(find.text('Búsqueda: "FISICA"'), findsOneWidget);
-      expect(find.text('Mostrando 1 de 2'), findsOneWidget);
-    });
+        expect(find.text('Informe de física'), findsOneWidget);
+        expect(find.text('Taller de cálculo'), findsNothing);
+        expect(find.text('Búsqueda: "FISICA"'), findsOneWidget);
+        expect(find.text('Mostrando 1 de 2'), findsOneWidget);
+      },
+    );
 
     testWidgets('la búsqueda también mira la descripción', (tester) async {
       await sembrar();
@@ -555,8 +584,9 @@ void main() {
       expect(find.text('Importancia: Alta'), findsOneWidget);
     });
 
-    testWidgets('filtra por materia y se puede quitar tocando la etiqueta',
-        (tester) async {
+    testWidgets('filtra por materia y se puede quitar tocando la etiqueta', (
+      tester,
+    ) async {
       await sembrar();
       await _mostrarPantalla(tester, servicio);
 
@@ -575,8 +605,9 @@ void main() {
       expect(find.text('Informe de física'), findsOneWidget);
     });
 
-    testWidgets('filtra por plazo: vence hoy, próximos 7 días y vencidas',
-        (tester) async {
+    testWidgets('filtra por plazo: vence hoy, próximos 7 días y vencidas', (
+      tester,
+    ) async {
       await sembrar();
       final materia = (await servicio.listarMaterias()).first;
       await servicio.registrarEntrega(
@@ -604,8 +635,9 @@ void main() {
       expect(find.text('Informe de física'), findsNothing);
     });
 
-    testWidgets('sin coincidencias lo explica y permite limpiar los filtros',
-        (tester) async {
+    testWidgets('sin coincidencias lo explica y permite limpiar los filtros', (
+      tester,
+    ) async {
       await sembrar();
       await _mostrarPantalla(tester, servicio);
 
@@ -630,8 +662,9 @@ void main() {
       expect(campo.controller!.text, isEmpty);
     });
 
-    testWidgets('la búsqueda se conserva al cerrar y volver a abrir la barra',
-        (tester) async {
+    testWidgets('la búsqueda se conserva al cerrar y volver a abrir la barra', (
+      tester,
+    ) async {
       await sembrar();
       await _mostrarPantalla(tester, servicio);
 
@@ -647,32 +680,31 @@ void main() {
       expect(campo.controller!.text, 'taller');
     });
 
-    testWidgets('en pantallas anchas empieza abierta y se recoge con el botón',
-        (tester) async {
-      await sembrar();
+    testWidgets(
+      'en pantallas anchas empieza abierta y se recoge con el botón',
+      (tester) async {
+        await sembrar();
 
-      await _mostrarPantalla(
-        tester,
-        servicio,
-        tamano: const Size(1300, 900),
-      );
+        await _mostrarPantalla(tester, servicio, tamano: const Size(1300, 900));
 
-      expect(find.byKey(const Key('campo-busqueda')), findsOneWidget);
-      expect(find.byKey(const Key('nav-completadas')), findsOneWidget);
-      expect(find.text('Taller de cálculo'), findsOneWidget);
+        expect(find.byKey(const Key('campo-busqueda')), findsOneWidget);
+        expect(find.byKey(const Key('nav-completadas')), findsOneWidget);
+        expect(find.text('Taller de cálculo'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Cerrar menú'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('campo-busqueda')), findsNothing);
-      expect(find.text('Taller de cálculo'), findsOneWidget);
+        await tester.tap(find.byTooltip('Cerrar menú'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('campo-busqueda')), findsNothing);
+        expect(find.text('Taller de cálculo'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Abrir menú'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('campo-busqueda')), findsOneWidget);
-    });
+        await tester.tap(find.byTooltip('Abrir menú'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('campo-busqueda')), findsOneWidget);
+      },
+    );
 
-    testWidgets('desde la barra se llega a Gestionar materias y a la ayuda',
-        (tester) async {
+    testWidgets('desde la barra se llega a Gestionar materias y a la ayuda', (
+      tester,
+    ) async {
       await sembrar();
       await _mostrarPantalla(tester, servicio);
 
@@ -691,25 +723,52 @@ void main() {
       expect(find.text('Reglas que aplica'), findsOneWidget);
     });
 
-    testWidgets('el calendario se abre desde la barra y muestra el mes actual',
-        (tester) async {
+    testWidgets(
+      'el calendario se abre desde la barra y muestra el mes actual',
+      (tester) async {
+        await sembrar();
+        await _mostrarPantalla(tester, servicio);
+
+        await _abrirBarra(tester);
+        await tester.tap(find.byKey(const Key('nav-calendario')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Calendario'), findsOneWidget);
+        expect(find.text('Fechas límite por día'), findsOneWidget);
+        expect(find.text('Diciembre 2026'), findsOneWidget);
+        expect(find.byKey(const Key('marca-2026-12-07')), findsOneWidget);
+        // Se puede registrar una entrega desde el calendario.
+        expect(find.text('Nueva entrega'), findsOneWidget);
+      },
+    );
+
+    testWidgets('el botón atrás del celular cierra el menú y luego vuelve a '
+        'Pendientes', (tester) async {
       await sembrar();
       await _mostrarPantalla(tester, servicio);
-
       await _abrirBarra(tester);
       await tester.tap(find.byKey(const Key('nav-calendario')));
       await tester.pumpAndSettle();
-
-      expect(find.text('Calendario'), findsOneWidget);
       expect(find.text('Fechas límite por día'), findsOneWidget);
-      expect(find.text('Diciembre 2026'), findsOneWidget);
-      expect(find.byKey(const Key('marca-2026-12-07')), findsOneWidget);
-      // Se puede registrar una entrega desde el calendario.
-      expect(find.text('Nueva entrega'), findsOneWidget);
+
+      // Atrás desde el calendario: vuelve a Pendientes, no sale de la app.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Fechas límite por día'), findsNothing);
+      expect(find.text('Mis entregas'), findsOneWidget);
+
+      // Atrás con el menú abierto: solo lo cierra.
+      await _abrirBarra(tester);
+      expect(find.byKey(const Key('campo-busqueda')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('campo-busqueda')), findsNothing);
+      expect(find.text('Mis entregas'), findsOneWidget);
     });
 
-    testWidgets('el mismo botón abre y cierra la barra en el celular',
-        (tester) async {
+    testWidgets('el mismo botón abre y cierra la barra en el celular', (
+      tester,
+    ) async {
       await sembrar();
       await _mostrarPantalla(tester, servicio);
       expect(find.byKey(const Key('campo-busqueda')), findsNothing);
@@ -722,8 +781,9 @@ void main() {
       expect(find.byKey(const Key('campo-busqueda')), findsNothing);
     });
 
-    testWidgets('la lista se filtra en tiempo real, letra por letra',
-        (tester) async {
+    testWidgets('la lista se filtra en tiempo real, letra por letra', (
+      tester,
+    ) async {
       await sembrar();
       await _mostrarPantalla(tester, servicio);
       await _abrirBarra(tester);
@@ -759,8 +819,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('lista lo completado esta semana y cierra la barra',
-        (tester) async {
+    testWidgets('lista lo completado esta semana y cierra la barra', (
+      tester,
+    ) async {
       await completar();
       await _mostrarPantalla(tester, servicio);
 
@@ -774,8 +835,9 @@ void main() {
       expect(find.text('Nueva entrega'), findsNothing);
     });
 
-    testWidgets('al tocar una completada se despliega toda su información',
-        (tester) async {
+    testWidgets('al tocar una completada se despliega toda su información', (
+      tester,
+    ) async {
       await completar(descripcion: 'Leer el capítulo 3');
       await _mostrarPantalla(tester, servicio);
       await irACompletadas(tester);
@@ -805,8 +867,9 @@ void main() {
       expect(find.text('Aún no hay entregas completadas'), findsOneWidget);
     });
 
-    testWidgets('una entrega completada sale de pendientes y aparece aquí',
-        (tester) async {
+    testWidgets('una entrega completada sale de pendientes y aparece aquí', (
+      tester,
+    ) async {
       final materia = await servicio.registrarMateria('Cálculo');
       await servicio.registrarEntrega(
         materiaId: materia.id,

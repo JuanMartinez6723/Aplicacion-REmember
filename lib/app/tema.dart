@@ -56,7 +56,10 @@ class TemaApp {
 
 /// Colores de la etiqueta de plazo ("Vencida", "Vence hoy"...), suaves y
 /// distintos entre sí para no depender solo del texto.
-({Color fondo, Color texto}) coloresDePlazo(String etiqueta, Brightness brillo) {
+({Color fondo, Color texto}) coloresDePlazo(
+  String etiqueta,
+  Brightness brillo,
+) {
   final oscuro = brillo == Brightness.dark;
   switch (etiqueta) {
     case 'Vencida':

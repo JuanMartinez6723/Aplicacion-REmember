@@ -122,9 +122,9 @@ class _EstadoVistaCalendario extends State<VistaCalendario> {
                             etiqueta,
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                           ),
                         ),
@@ -152,9 +152,8 @@ class _EstadoVistaCalendario extends State<VistaCalendario> {
                 Text(
                   descripcionDelDia(_dia),
                   key: const Key('titulo-dia'),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 if (delDia.isEmpty)
@@ -287,7 +286,9 @@ class _CeldaDia extends StatelessWidget {
           margin: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            color: seleccionado ? esquema.primary.withValues(alpha: 0.12) : null,
+            color: seleccionado
+                ? esquema.primary.withValues(alpha: 0.12)
+                : null,
             border: Border.all(
               color: seleccionado ? esquema.primary : Colors.transparent,
               width: 1.5,

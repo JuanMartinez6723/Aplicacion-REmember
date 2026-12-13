@@ -74,10 +74,7 @@ class _EstadoAplicacionRecordatorios extends State<AplicacionRecordatorios> {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: controlador == null
               ? const PantallaSinConfiguracion()
-              : PantallaInicio(
-                  controlador: controlador,
-                  modoTema: _modoTema,
-                ),
+              : PantallaInicio(controlador: controlador, modoTema: _modoTema),
         );
       },
     );

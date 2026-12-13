@@ -7,12 +7,12 @@ import 'package:recordatorios_entregas/domain/servicio_entregas.dart';
 
 /// Espera que la acción sea rechazada con un mensaje que contenga [fragmento].
 Matcher rechazoCon(String fragmento) => throwsA(
-      isA<ReglaDeNegocioException>().having(
-        (e) => e.mensaje,
-        'mensaje',
-        contains(fragmento),
-      ),
-    );
+  isA<ReglaDeNegocioException>().having(
+    (e) => e.mensaje,
+    'mensaje',
+    contains(fragmento),
+  ),
+);
 
 void main() {
   late RelojFijo reloj;
@@ -23,7 +23,9 @@ void main() {
   setUp(() async {
     reloj = RelojFijo(DateTime(2026, 12, 6, 15, 0));
     servicio = ServicioEntregas(RepositorioEnMemoria(), reloj);
-    final materia = await servicio.registrarMateria('Desarrollo de Software II');
+    final materia = await servicio.registrarMateria(
+      'Desarrollo de Software II',
+    );
     materiaId = materia.id;
   });
 
@@ -45,7 +47,7 @@ void main() {
           titulo: 'Taller 1',
           fechaLimite: DateTime(2026, 12, 6, 13, 0),
         ),
-        rechazoCon('posterior al momento actual'),
+        rechazoCon('ya pasó'),
       );
     });
 
@@ -56,27 +58,29 @@ void main() {
           titulo: 'Taller 1',
           fechaLimite: DateTime(2026, 12, 6, 15, 0),
         ),
-        rechazoCon('posterior al momento actual'),
+        rechazoCon('ya pasó'),
       );
     });
 
-    test('el mensaje explica que la fecha debe ser posterior a ahora', () async {
-      await expectLater(
-        servicio.registrarEntrega(
-          materiaId: materiaId,
-          titulo: 'Taller 1',
-          fechaLimite: DateTime(2026, 12, 6, 15, 0),
-        ),
-        throwsA(
-          isA<ReglaDeNegocioException>().having(
-            (e) => e.mensaje,
-            'mensaje',
-            'La fecha límite debe ser posterior al momento actual; '
-                'elige una fecha futura.',
+    test(
+      'el mensaje explica que la fecha debe ser posterior a ahora',
+      () async {
+        await expectLater(
+          servicio.registrarEntrega(
+            materiaId: materiaId,
+            titulo: 'Taller 1',
+            fechaLimite: DateTime(2026, 12, 6, 15, 0),
           ),
-        ),
-      );
-    });
+          throwsA(
+            isA<ReglaDeNegocioException>().having(
+              (e) => e.mensaje,
+              'mensaje',
+              'La fecha límite ya pasó; elige una fecha futura.',
+            ),
+          ),
+        );
+      },
+    );
 
     test('borde: acepta una fecha un minuto después de ahora', () async {
       final entrega = await servicio.registrarEntrega(
@@ -94,11 +98,8 @@ void main() {
         fechaLimite: DateTime(2026, 12, 8),
       );
       await expectLater(
-        servicio.editarEntrega(
-          entrega.id,
-          fechaLimite: DateTime(2026, 12, 5),
-        ),
-        rechazoCon('posterior al momento actual'),
+        servicio.editarEntrega(entrega.id, fechaLimite: DateTime(2026, 12, 5)),
+        rechazoCon('ya pasó'),
       );
     });
   });
@@ -166,49 +167,54 @@ void main() {
       expect(editada.fechaLimite, DateTime(2026, 12, 10));
     });
 
-    test('al editar permite usar un título que existe en otra materia',
-        () async {
-      final otra = await servicio.registrarMateria('Cálculo');
-      await servicio.registrarEntrega(
-        materiaId: otra.id,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8),
-      );
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 2',
-        fechaLimite: DateTime(2026, 12, 9),
-      );
-
-      final editada = await servicio.editarEntrega(
-        entrega.id,
-        titulo: 'Taller 1',
-      );
-
-      expect(editada.titulo, 'Taller 1');
-      expect(editada.materiaId, materiaId);
-    });
-
-    test('permite el mismo título en varias materias y conserva todas',
-        () async {
-      final calculo = await servicio.registrarMateria('Cálculo');
-      final fisica = await servicio.registrarMateria('Física');
-      for (final id in [materiaId, calculo.id, fisica.id]) {
+    test(
+      'al editar permite usar un título que existe en otra materia',
+      () async {
+        final otra = await servicio.registrarMateria('Cálculo');
         await servicio.registrarEntrega(
-          materiaId: id,
+          materiaId: otra.id,
           titulo: 'Taller 1',
           fechaLimite: DateTime(2026, 12, 8),
         );
-      }
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 2',
+          fechaLimite: DateTime(2026, 12, 9),
+        );
 
-      final pendientes = await servicio.pendientes();
+        final editada = await servicio.editarEntrega(
+          entrega.id,
+          titulo: 'Taller 1',
+        );
 
-      expect(pendientes, hasLength(3));
-      expect(
-        pendientes.map((e) => e.materiaId).toSet(),
-        {materiaId, calculo.id, fisica.id},
-      );
-    });
+        expect(editada.titulo, 'Taller 1');
+        expect(editada.materiaId, materiaId);
+      },
+    );
+
+    test(
+      'permite el mismo título en varias materias y conserva todas',
+      () async {
+        final calculo = await servicio.registrarMateria('Cálculo');
+        final fisica = await servicio.registrarMateria('Física');
+        for (final id in [materiaId, calculo.id, fisica.id]) {
+          await servicio.registrarEntrega(
+            materiaId: id,
+            titulo: 'Taller 1',
+            fechaLimite: DateTime(2026, 12, 8),
+          );
+        }
+
+        final pendientes = await servicio.pendientes();
+
+        expect(pendientes, hasLength(3));
+        expect(pendientes.map((e) => e.materiaId).toSet(), {
+          materiaId,
+          calculo.id,
+          fisica.id,
+        });
+      },
+    );
   });
 
   group('R3: una entrega completada no se completa ni se edita de nuevo', () {
@@ -248,57 +254,63 @@ void main() {
       );
     });
 
-    test('rechaza editar solo la fecha límite de una entrega completada',
-        () async {
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8),
-      );
-      await servicio.completarEntrega(entrega.id);
-      await expectLater(
-        servicio.editarEntrega(
-          entrega.id,
-          fechaLimite: DateTime(2026, 12, 20),
-        ),
-        rechazoCon('ya fue completada'),
-      );
-    });
+    test(
+      'rechaza editar solo la fecha límite de una entrega completada',
+      () async {
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+        await servicio.completarEntrega(entrega.id);
+        await expectLater(
+          servicio.editarEntrega(
+            entrega.id,
+            fechaLimite: DateTime(2026, 12, 20),
+          ),
+          rechazoCon('ya fue completada'),
+        );
+      },
+    );
 
-    test('rechaza editar título y fecha a la vez en una entrega completada',
-        () async {
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8),
-      );
-      await servicio.completarEntrega(entrega.id);
-      await expectLater(
-        servicio.editarEntrega(
-          entrega.id,
-          titulo: 'Otro título',
-          fechaLimite: DateTime(2026, 12, 20),
-        ),
-        rechazoCon('ya fue completada'),
-      );
-    });
+    test(
+      'rechaza editar título y fecha a la vez en una entrega completada',
+      () async {
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+        await servicio.completarEntrega(entrega.id);
+        await expectLater(
+          servicio.editarEntrega(
+            entrega.id,
+            titulo: 'Otro título',
+            fechaLimite: DateTime(2026, 12, 20),
+          ),
+          rechazoCon('ya fue completada'),
+        );
+      },
+    );
 
-    test('R3 se evalúa antes que R1: completada con fecha pasada dice R3',
-        () async {
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8),
-      );
-      await servicio.completarEntrega(entrega.id);
-      await expectLater(
-        servicio.editarEntrega(
-          entrega.id,
-          fechaLimite: DateTime(2026, 12, 1),
-        ),
-        rechazoCon('ya fue completada'),
-      );
-    });
+    test(
+      'R3 se evalúa antes que R1: completada con fecha pasada dice R3',
+      () async {
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+        await servicio.completarEntrega(entrega.id);
+        await expectLater(
+          servicio.editarEntrega(
+            entrega.id,
+            fechaLimite: DateTime(2026, 12, 1),
+          ),
+          rechazoCon('ya fue completada'),
+        );
+      },
+    );
     test('permite completar una entrega ya vencida', () async {
       final entrega = await servicio.registrarEntrega(
         materiaId: materiaId,
@@ -369,29 +381,31 @@ void main() {
   });
 
   group('Consulta de pendientes', () {
-    test('devuelve solo las pendientes, de la más cercana a la más lejana',
-        () async {
-      final lejana = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Lejana',
-        fechaLimite: DateTime(2026, 12, 20),
-      );
-      final cercana = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Cercana',
-        fechaLimite: DateTime(2026, 12, 7),
-      );
-      final hecha = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Hecha',
-        fechaLimite: DateTime(2026, 12, 10),
-      );
-      await servicio.completarEntrega(hecha.id);
+    test(
+      'devuelve solo las pendientes, de la más cercana a la más lejana',
+      () async {
+        final lejana = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Lejana',
+          fechaLimite: DateTime(2026, 12, 20),
+        );
+        final cercana = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Cercana',
+          fechaLimite: DateTime(2026, 12, 7),
+        );
+        final hecha = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Hecha',
+          fechaLimite: DateTime(2026, 12, 10),
+        );
+        await servicio.completarEntrega(hecha.id);
 
-      final pendientes = await servicio.pendientes();
+        final pendientes = await servicio.pendientes();
 
-      expect(pendientes.map((e) => e.id), [cercana.id, lejana.id]);
-    });
+        expect(pendientes.map((e) => e.id), [cercana.id, lejana.id]);
+      },
+    );
 
     test('con la misma fecha límite las ordena por título', () async {
       final fecha = DateTime(2026, 12, 9, 10, 0);
@@ -438,8 +452,7 @@ void main() {
       expect(servicio.etiquetaPlazo(hoy), 'Vencida');
     });
 
-    test('interpreta el día en hora local aunque la fecha llegue en UTC',
-        () async {
+    test('interpreta el día en hora local aunque la fecha llegue en UTC', () async {
       // 6 dic 9:00 p. m. en hora local, expresado en UTC (como lo devolvería
       // una base de datos). Debe seguir siendo "hoy" en cualquier zona horaria.
       final entrega = await servicio.registrarEntrega(
@@ -453,24 +466,26 @@ void main() {
   });
 
   group('R4: solo se eliminan entregas pendientes', () {
-    test('elimina una entrega pendiente y desaparece de los pendientes',
-        () async {
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8),
-      );
-      final otra = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 2',
-        fechaLimite: DateTime(2026, 12, 9),
-      );
+    test(
+      'elimina una entrega pendiente y desaparece de los pendientes',
+      () async {
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+        final otra = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 2',
+          fechaLimite: DateTime(2026, 12, 9),
+        );
 
-      await servicio.eliminarEntrega(entrega.id);
+        await servicio.eliminarEntrega(entrega.id);
 
-      final pendientes = await servicio.pendientes();
-      expect(pendientes.map((e) => e.id), [otra.id]);
-    });
+        final pendientes = await servicio.pendientes();
+        expect(pendientes.map((e) => e.id), [otra.id]);
+      },
+    );
 
     test('rechaza eliminar una entrega completada', () async {
       final entrega = await servicio.registrarEntrega(
@@ -486,23 +501,27 @@ void main() {
       );
     });
 
-    test('una entrega completada se conserva tras el intento de borrarla',
-        () async {
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8),
-      );
-      await servicio.completarEntrega(entrega.id);
-      await servicio.eliminarEntrega(entrega.id).then((_) {}, onError: (_) {});
+    test(
+      'una entrega completada se conserva tras el intento de borrarla',
+      () async {
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+        await servicio.completarEntrega(entrega.id);
+        await servicio
+            .eliminarEntrega(entrega.id)
+            .then((_) {}, onError: (_) {});
 
-      // Sigue existiendo: no se puede completar de nuevo (R3), lo que prueba
-      // que no se borró.
-      await expectLater(
-        servicio.completarEntrega(entrega.id),
-        rechazoCon('ya fue marcada como completada'),
-      );
-    });
+        // Sigue existiendo: no se puede completar de nuevo (R3), lo que prueba
+        // que no se borró.
+        await expectLater(
+          servicio.completarEntrega(entrega.id),
+          rechazoCon('ya fue marcada como completada'),
+        );
+      },
+    );
 
     test('rechaza eliminar una entrega que no existe', () async {
       await expectLater(
@@ -511,37 +530,41 @@ void main() {
       );
     });
 
-    test('eliminar dos veces: la segunda se rechaza porque ya no existe',
-        () async {
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8),
-      );
-      await servicio.eliminarEntrega(entrega.id);
+    test(
+      'eliminar dos veces: la segunda se rechaza porque ya no existe',
+      () async {
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+        await servicio.eliminarEntrega(entrega.id);
 
-      await expectLater(
-        servicio.eliminarEntrega(entrega.id),
-        rechazoCon('no existe'),
-      );
-    });
+        await expectLater(
+          servicio.eliminarEntrega(entrega.id),
+          rechazoCon('no existe'),
+        );
+      },
+    );
 
-    test('al eliminar una entrega se puede volver a usar su título (R2)',
-        () async {
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8),
-      );
-      await servicio.eliminarEntrega(entrega.id);
+    test(
+      'al eliminar una entrega se puede volver a usar su título (R2)',
+      () async {
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+        await servicio.eliminarEntrega(entrega.id);
 
-      final nueva = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 9),
-      );
-      expect(nueva.titulo, 'Taller 1');
-    });
+        final nueva = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 9),
+        );
+        expect(nueva.titulo, 'Taller 1');
+      },
+    );
 
     test('se puede eliminar una entrega pendiente que ya venció', () async {
       final entrega = await servicio.registrarEntrega(
@@ -559,8 +582,10 @@ void main() {
 
   group('Gestionar materias', () {
     test('renombra una materia', () async {
-      final renombrada =
-          await servicio.renombrarMateria(materiaId, 'Ingeniería de Software');
+      final renombrada = await servicio.renombrarMateria(
+        materiaId,
+        'Ingeniería de Software',
+      );
 
       expect(renombrada.nombre, 'Ingeniería de Software');
       final materias = await servicio.listarMaterias();
@@ -568,8 +593,10 @@ void main() {
     });
 
     test('renombrar quita los espacios sobrantes', () async {
-      final renombrada =
-          await servicio.renombrarMateria(materiaId, '  Cálculo  ');
+      final renombrada = await servicio.renombrarMateria(
+        materiaId,
+        '  Cálculo  ',
+      );
       expect(renombrada.nombre, 'Cálculo');
     });
 
@@ -580,15 +607,17 @@ void main() {
       );
     });
 
-    test('rechaza el nombre de otra materia, sin distinguir mayúsculas',
-        () async {
-      await servicio.registrarMateria('Física');
+    test(
+      'rechaza el nombre de otra materia, sin distinguir mayúsculas',
+      () async {
+        await servicio.registrarMateria('Física');
 
-      await expectLater(
-        servicio.renombrarMateria(materiaId, '  FÍSICA '),
-        rechazoCon('Ya existe una materia'),
-      );
-    });
+        await expectLater(
+          servicio.renombrarMateria(materiaId, '  FÍSICA '),
+          rechazoCon('Ya existe una materia'),
+        );
+      },
+    );
 
     test('permite cambiar solo las mayúsculas del propio nombre', () async {
       final renombrada = await servicio.renombrarMateria(
@@ -634,33 +663,34 @@ void main() {
       );
     });
 
-    test('borde: con una sola pendiente entre varias completadas, se rechaza',
-        () async {
-      final completada = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Hecha',
-        fechaLimite: DateTime(2026, 12, 8, 10, 0),
-      );
-      await servicio.completarEntrega(completada.id);
-      await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Pendiente',
-        fechaLimite: DateTime(2026, 12, 9, 10, 0),
-      );
+    test(
+      'borde: con una sola pendiente entre varias completadas, se rechaza',
+      () async {
+        final completada = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Hecha',
+          fechaLimite: DateTime(2026, 12, 8, 10, 0),
+        );
+        await servicio.completarEntrega(completada.id);
+        await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Pendiente',
+          fechaLimite: DateTime(2026, 12, 9, 10, 0),
+        );
 
-      await expectLater(
-        servicio.eliminarMateria(materiaId),
-        rechazoCon('tiene 1 entrega pendiente'),
-      );
-    });
+        await expectLater(
+          servicio.eliminarMateria(materiaId),
+          rechazoCon('tiene 1 entrega pendiente'),
+        );
+      },
+    );
 
     test('elimina una materia sin entregas', () async {
       await servicio.eliminarMateria(materiaId);
       expect(await servicio.listarMaterias(), isEmpty);
     });
 
-    test('elimina una materia que solo tiene completadas, con ellas',
-        () async {
+    test('elimina una materia que solo tiene completadas, con ellas', () async {
       final entrega = await servicio.registrarEntrega(
         materiaId: materiaId,
         titulo: 'Hecha',
@@ -674,18 +704,20 @@ void main() {
       expect(await servicio.completadasRecientes(), isEmpty);
     });
 
-    test('al eliminar una pendiente, la materia ya se puede eliminar',
-        () async {
-      final entrega = await servicio.registrarEntrega(
-        materiaId: materiaId,
-        titulo: 'Taller 1',
-        fechaLimite: DateTime(2026, 12, 8, 10, 0),
-      );
-      await servicio.eliminarEntrega(entrega.id);
+    test(
+      'al eliminar una pendiente, la materia ya se puede eliminar',
+      () async {
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 1',
+          fechaLimite: DateTime(2026, 12, 8, 10, 0),
+        );
+        await servicio.eliminarEntrega(entrega.id);
 
-      await servicio.eliminarMateria(materiaId);
-      expect(await servicio.listarMaterias(), isEmpty);
-    });
+        await servicio.eliminarMateria(materiaId);
+        expect(await servicio.listarMaterias(), isEmpty);
+      },
+    );
 
     test('eliminar una materia que no existe se rechaza', () async {
       await expectLater(
@@ -696,8 +728,9 @@ void main() {
 
     test('el nombre liberado se puede usar en otra materia', () async {
       await servicio.eliminarMateria(materiaId);
-      final nueva =
-          await servicio.registrarMateria('Desarrollo de Software II');
+      final nueva = await servicio.registrarMateria(
+        'Desarrollo de Software II',
+      );
       expect(nueva.nombre, 'Desarrollo de Software II');
     });
   });
@@ -728,8 +761,7 @@ void main() {
       expect(lista.map((e) => e.id), [reciente.id]);
     });
 
-    test('borde: exactamente 7 días se incluye; un minuto antes, no',
-        () async {
+    test('borde: exactamente 7 días se incluye; un minuto antes, no', () async {
       final justo = await completarEn('Justo', DateTime(2026, 12, 6, 15, 0));
       await completarEn('Un minuto antes', DateTime(2026, 12, 6, 14, 59));
 
@@ -747,10 +779,7 @@ void main() {
       reloj.avanzarA(consulta);
       final lista = await servicio.completadasRecientes();
 
-      expect(
-        lista.map((e) => e.id),
-        [segunda.id, tercera.id, primera.id],
-      );
+      expect(lista.map((e) => e.id), [segunda.id, tercera.id, primera.id]);
     });
 
     test('no incluye las pendientes', () async {
@@ -768,10 +797,9 @@ void main() {
       final entrega = await completarEn('Taller', DateTime(2026, 12, 7, 10));
 
       reloj.avanzarA(DateTime(2026, 12, 14, 10, 0));
-      expect(
-        (await servicio.completadasRecientes()).map((e) => e.id),
-        [entrega.id],
-      );
+      expect((await servicio.completadasRecientes()).map((e) => e.id), [
+        entrega.id,
+      ]);
 
       reloj.avanzarA(DateTime(2026, 12, 14, 10, 1));
       expect(await servicio.completadasRecientes(), isEmpty);
@@ -789,23 +817,27 @@ void main() {
       );
     }
 
-    test('por defecto no tiene descripción y su importancia es media',
-        () async {
-      final entrega = await crear();
-      expect(entrega.descripcion, isNull);
-      expect(entrega.importancia, Importancia.media);
-      expect(entrega.completadaEn, isNull);
-    });
+    test(
+      'por defecto no tiene descripción y su importancia es media',
+      () async {
+        final entrega = await crear();
+        expect(entrega.descripcion, isNull);
+        expect(entrega.importancia, Importancia.media);
+        expect(entrega.completadaEn, isNull);
+      },
+    );
 
-    test('guarda la importancia elegida y la descripción sin espacios sobrantes',
-        () async {
-      final entrega = await crear(
-        descripcion: '  Leer el capítulo 3  ',
-        importancia: Importancia.alta,
-      );
-      expect(entrega.descripcion, 'Leer el capítulo 3');
-      expect(entrega.importancia, Importancia.alta);
-    });
+    test(
+      'guarda la importancia elegida y la descripción sin espacios sobrantes',
+      () async {
+        final entrega = await crear(
+          descripcion: '  Leer el capítulo 3  ',
+          importancia: Importancia.alta,
+        );
+        expect(entrega.descripcion, 'Leer el capítulo 3');
+        expect(entrega.importancia, Importancia.alta);
+      },
+    );
 
     test('una descripción en blanco se guarda como si no hubiera', () async {
       final entrega = await crear(descripcion: '   ');
@@ -844,16 +876,20 @@ void main() {
         descripcion: 'Texto inicial',
         importancia: Importancia.alta,
       );
-      final editada =
-          await servicio.editarEntrega(entrega.id, titulo: 'Taller 1 bis');
+      final editada = await servicio.editarEntrega(
+        entrega.id,
+        titulo: 'Taller 1 bis',
+      );
       expect(editada.descripcion, 'Texto inicial');
       expect(editada.importancia, Importancia.alta);
     });
 
     test('editar con la descripción en blanco la borra', () async {
       final entrega = await crear(descripcion: 'Texto inicial');
-      final editada =
-          await servicio.editarEntrega(entrega.id, descripcion: '   ');
+      final editada = await servicio.editarEntrega(
+        entrega.id,
+        descripcion: '   ',
+      );
       expect(editada.descripcion, isNull);
     });
 
@@ -887,13 +923,15 @@ void main() {
   });
 
   group('Importancia', () {
-    test('se convierte desde el texto guardado y usa media si no lo entiende',
-        () {
-      expect(Importancia.desde('baja'), Importancia.baja);
-      expect(Importancia.desde('media'), Importancia.media);
-      expect(Importancia.desde('alta'), Importancia.alta);
-      expect(Importancia.desde('urgente'), Importancia.media);
-      expect(Importancia.desde(null), Importancia.media);
-    });
+    test(
+      'se convierte desde el texto guardado y usa media si no lo entiende',
+      () {
+        expect(Importancia.desde('baja'), Importancia.baja);
+        expect(Importancia.desde('media'), Importancia.media);
+        expect(Importancia.desde('alta'), Importancia.alta);
+        expect(Importancia.desde('urgente'), Importancia.media);
+        expect(Importancia.desde(null), Importancia.media);
+      },
+    );
   });
 }

@@ -1,3 +1,4 @@
+import 'bloques.dart';
 import 'errores.dart';
 import 'modelos.dart';
 import 'registro.dart';
@@ -15,6 +16,8 @@ import 'repositorio_entregas.dart';
 ///      conservan como registro de lo que ya se hizo.
 ///  R5. Una materia con entregas pendientes no se puede eliminar. Si solo
 ///      tiene entregas completadas, se elimina junto con ellas.
+///  R6. Un bloque de estudio no puede cruzarse con una clase ni con otro
+///      bloque (pueden tocarse: uno empieza justo cuando el otro termina).
 ///
 /// Las entregas completadas en los últimos [diasDeHistorial] días se
 /// consultan con [completadasRecientes].
@@ -59,8 +62,9 @@ class ServicioEntregas {
   Future<void> eliminarMateria(String id) async {
     final materia = await _obtenerMateria(id);
     final entregas = await _repositorio.listarEntregas();
-    final pendientes =
-        entregas.where((e) => e.materiaId == id && !e.completada).length;
+    final pendientes = entregas
+        .where((e) => e.materiaId == id && !e.completada)
+        .length;
     if (pendientes > 0) {
       _registro.advertencia('regla_rechazada', {
         'regla': 'R5',
@@ -86,7 +90,10 @@ class ServicioEntregas {
     required DateTime fechaLimite,
     String? descripcion,
     Importancia importancia = Importancia.media,
+    int? horasEstimadas,
+    NivelRecordatorio nivelRecordatorio = NivelRecordatorio.normal,
   }) async {
+    _validarHoras(horasEstimadas);
     final tituloLimpio = _validarTitulo(titulo);
     final descripcionLimpia = _validarDescripcion(descripcion);
     final materia = await _repositorio.buscarMateria(materiaId);
@@ -103,6 +110,8 @@ class ServicioEntregas {
       fechaLimite: fechaLimite,
       descripcion: descripcionLimpia,
       importancia: importancia,
+      horasEstimadas: horasEstimadas,
+      nivelRecordatorio: nivelRecordatorio,
     );
     _registro.info('entrega_registrada', {'entregaId': creada.id});
     return creada;
@@ -116,7 +125,11 @@ class ServicioEntregas {
     DateTime? fechaLimite,
     String? descripcion,
     Importancia? importancia,
+    int? horasEstimadas,
+    bool cambiarHorasEstimadas = false,
+    NivelRecordatorio? nivelRecordatorio,
   }) async {
+    if (cambiarHorasEstimadas) _validarHoras(horasEstimadas);
     final actual = await _obtenerEntrega(id);
     if (actual.completada) {
       _registro.advertencia('regla_rechazada', {
@@ -131,8 +144,9 @@ class ServicioEntregas {
     if (fechaLimite != null) {
       _validarFechaFutura(fechaLimite);
     }
-    final nuevaDescripcion =
-        descripcion == null ? null : _validarDescripcion(descripcion);
+    final nuevaDescripcion = descripcion == null
+        ? null
+        : _validarDescripcion(descripcion);
     await _validarSinDuplicado(actual.materiaId, nuevoTitulo, ignorarId: id);
     final editada = await _repositorio.actualizarEntrega(
       actual.copiarCon(
@@ -141,6 +155,9 @@ class ServicioEntregas {
         descripcion: nuevaDescripcion,
         cambiarDescripcion: descripcion != null,
         importancia: importancia,
+        horasEstimadas: horasEstimadas,
+        cambiarHorasEstimadas: cambiarHorasEstimadas,
+        nivelRecordatorio: nivelRecordatorio,
       ),
     );
     _registro.info('entrega_editada', {'entregaId': editada.id});
@@ -205,8 +222,8 @@ class ServicioEntregas {
   /// tiempo y no aparece.
   Future<List<Entrega>> completadasRecientes() async {
     final limite = _reloj.ahora().subtract(
-          const Duration(days: diasDeHistorial),
-        );
+      const Duration(days: diasDeHistorial),
+    );
     final todas = await _repositorio.listarEntregas();
     final recientes = todas.where((e) {
       final completadaEn = e.completadaEn;
@@ -216,6 +233,164 @@ class ServicioEntregas {
     }).toList();
     recientes.sort((a, b) => b.completadaEn!.compareTo(a.completadaEn!));
     return recientes;
+  }
+
+  // ------------------------------------------------------ horario de clases
+
+  Future<List<HorarioClase>> listarHorarios() => _repositorio.listarHorarios();
+
+  /// Registra una clase semanal. [diaSemana] va de 1 (lunes) a 7 (domingo) y
+  /// las horas son minutos desde la medianoche. No puede cruzarse con otra
+  /// clase del mismo día.
+  Future<HorarioClase> registrarHorario({
+    required String materiaId,
+    required int diaSemana,
+    required int inicioMin,
+    required int finMin,
+  }) async {
+    await _obtenerMateria(materiaId);
+    if (diaSemana < 1 || diaSemana > 7) {
+      throw const ReglaDeNegocioException('Elige el día de la clase.');
+    }
+    if (inicioMin < 0 || finMin > 24 * 60 || finMin <= inicioMin) {
+      throw const ReglaDeNegocioException(
+        'La hora de fin debe ser posterior a la hora de inicio.',
+      );
+    }
+    final existentes = await _repositorio.listarHorarios();
+    for (final otra in existentes) {
+      if (otra.diaSemana == diaSemana &&
+          inicioMin < otra.finMin &&
+          otra.inicioMin < finMin) {
+        throw ReglaDeNegocioException(
+          'Esta clase se cruza con otra clase de ${rangoDeClase(otra)}.',
+        );
+      }
+    }
+    final creada = await _repositorio.crearHorario(
+      materiaId: materiaId,
+      diaSemana: diaSemana,
+      inicioMin: inicioMin,
+      finMin: finMin,
+    );
+    _registro.info('horario_registrado', {'horarioId': creada.id});
+    return creada;
+  }
+
+  Future<void> eliminarHorario(String id) async {
+    await _repositorio.eliminarHorario(id);
+    _registro.info('horario_eliminado', {'horarioId': id});
+  }
+
+  // ------------------------------------------------------ bloques de estudio
+
+  Future<List<BloqueEstudio>> listarBloques() => _repositorio.listarBloques();
+
+  /// R6: registra un bloque de estudio. No puede cruzarse con una clase ni con
+  /// otro bloque, y debe terminar antes de la fecha límite de la entrega.
+  Future<BloqueEstudio> registrarBloque({
+    required String entregaId,
+    required DateTime inicio,
+    required DateTime fin,
+  }) async {
+    final entrega = await _obtenerEntrega(entregaId);
+    if (entrega.completada) {
+      throw const ReglaDeNegocioException(
+        'No se pueden agregar bloques a una entrega completada.',
+      );
+    }
+    if (!fin.isAfter(inicio)) {
+      throw const ReglaDeNegocioException(
+        'El bloque debe terminar después de la hora de inicio.',
+      );
+    }
+    if (inicio.isBefore(_reloj.ahora())) {
+      throw const ReglaDeNegocioException(
+        'El bloque ya pasó; elige un momento futuro.',
+      );
+    }
+    if (fin.isAfter(entrega.fechaLimite)) {
+      throw const ReglaDeNegocioException(
+        'El bloque debe terminar antes de la fecha límite de la entrega.',
+      );
+    }
+    final clase = claseQueSeCruza(
+      inicio,
+      fin,
+      await _repositorio.listarHorarios(),
+    );
+    if (clase != null) {
+      _registro.advertencia('regla_rechazada', {'regla': 'R6'});
+      throw ReglaDeNegocioException(
+        'Este bloque se cruza con tu clase de ${rangoDeClase(clase)}',
+      );
+    }
+    final otro = bloqueQueSeCruza(
+      inicio,
+      fin,
+      await _repositorio.listarBloques(),
+    );
+    if (otro != null) {
+      _registro.advertencia('regla_rechazada', {'regla': 'R6'});
+      throw ReglaDeNegocioException(
+        'Este bloque se cruza con otro bloque de estudio de '
+        '${horaCorta(otro.inicio)} a ${horaCorta(otro.fin)}',
+      );
+    }
+    final creado = await _repositorio.crearBloque(
+      entregaId: entregaId,
+      inicio: inicio,
+      fin: fin,
+    );
+    _registro.info('bloque_registrado', {'bloqueId': creado.id});
+    return creado;
+  }
+
+  Future<void> eliminarBloque(String id) async {
+    await _repositorio.eliminarBloque(id);
+    _registro.info('bloque_eliminado', {'bloqueId': id});
+  }
+
+  /// Propone bloques (sin guardarlos) en los huecos libres antes de la fecha
+  /// límite de la entrega.
+  Future<List<({DateTime inicio, DateTime fin})>> sugerirBloques(
+    String entregaId,
+  ) async {
+    final entrega = await _obtenerEntrega(entregaId);
+    return sugerirBloquesPara(entrega);
+  }
+
+  Future<List<({DateTime inicio, DateTime fin})>> sugerirBloquesPara(
+    Entrega entrega,
+  ) async {
+    return calcularBloques(
+      entrega: entrega,
+      ahora: _reloj.ahora(),
+      clases: await _repositorio.listarHorarios(),
+      bloquesExistentes: await _repositorio.listarBloques(),
+    );
+  }
+
+  /// Guarda los bloques sugeridos de una entrega. Devuelve cuántos guardó.
+  Future<int> generarBloques(String entregaId) async {
+    final sugeridos = await sugerirBloques(entregaId);
+    for (final s in sugeridos) {
+      await registrarBloque(entregaId: entregaId, inicio: s.inicio, fin: s.fin);
+    }
+    return sugeridos.length;
+  }
+
+  /// Sugiere y guarda bloques para todas las entregas pendientes con horas
+  /// estimadas, empezando por la fecha límite más cercana. Devuelve cuántos
+  /// bloques guardó.
+  Future<int> generarBloquesDeTodas() async {
+    final todas = await _repositorio.listarEntregas();
+    var total = 0;
+    for (final entrega in ordenarPorCercania(todas)) {
+      if (entrega.horasEstimadas == null) continue;
+      total += await generarBloques(entrega.id);
+    }
+    return total;
   }
 
   /// El momento actual según el reloj de la aplicación.
@@ -305,12 +480,23 @@ class ServicioEntregas {
     return limpia;
   }
 
+  void _validarHoras(int? horas) {
+    if (horas == null) return;
+    if (horas < Entrega.minHorasEstimadas ||
+        horas > Entrega.maxHorasEstimadas) {
+      throw const ReglaDeNegocioException(
+        'Las horas estimadas deben estar entre ${Entrega.minHorasEstimadas} y '
+        '${Entrega.maxHorasEstimadas}.',
+      );
+    }
+  }
+
   /// R1: la fecha límite debe ser estrictamente posterior a "ahora".
   void _validarFechaFutura(DateTime fechaLimite) {
     if (!fechaLimite.isAfter(_reloj.ahora())) {
       _registro.advertencia('regla_rechazada', {'regla': 'R1'});
       throw const ReglaDeNegocioException(
-        'La fecha límite debe ser posterior al momento actual; elige una fecha futura.',
+        'La fecha límite ya pasó; elige una fecha futura.',
       );
     }
   }

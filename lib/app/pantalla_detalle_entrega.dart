@@ -159,6 +159,31 @@ class _EstadoPantallaDetalle extends State<PantallaDetalleEntrega> {
                           style: tema.textTheme.bodyLarge,
                         ),
                 ),
+                const SizedBox(height: 14),
+                _Dato(
+                  icono: Icons.notifications_active_outlined,
+                  titulo: 'Recordatorios',
+                  valor: Text(
+                    '${entrega.nivelRecordatorio.etiqueta}: avisa '
+                    '${entrega.nivelRecordatorio.descripcion}',
+                    key: const Key('detalle-nivel'),
+                    style: tema.textTheme.bodyLarge,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _Dato(
+                  icono: Icons.hourglass_bottom_outlined,
+                  titulo: 'Horas estimadas',
+                  valor: Text(
+                    entrega.horasEstimadas == null
+                        ? 'Sin estimar'
+                        : '${entrega.horasEstimadas} h',
+                    key: const Key('detalle-horas'),
+                    style: tema.textTheme.bodyLarge,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                _SeccionBloques(controlador: c, entrega: entrega),
                 const SizedBox(height: 28),
                 FilledButton(
                   key: const Key('boton-completar'),
@@ -329,11 +354,7 @@ class _EstadoPantallaDetalle extends State<PantallaDetalleEntrega> {
 }
 
 class _Dato extends StatelessWidget {
-  const _Dato({
-    required this.icono,
-    required this.titulo,
-    required this.valor,
-  });
+  const _Dato({required this.icono, required this.titulo, required this.valor});
 
   final IconData icono;
   final String titulo;
@@ -366,5 +387,181 @@ class _Dato extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Bloques de estudio de una entrega: lista, sugerencia automática y alta
+/// manual (donde se aplica la regla R6 de no cruzarse con clases ni bloques).
+class _SeccionBloques extends StatefulWidget {
+  const _SeccionBloques({required this.controlador, required this.entrega});
+
+  final ControladorEntregas controlador;
+  final Entrega entrega;
+
+  @override
+  State<_SeccionBloques> createState() => _EstadoSeccionBloques();
+}
+
+class _EstadoSeccionBloques extends State<_SeccionBloques> {
+  bool _ocupado = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final esquema = tema.colorScheme;
+    final c = widget.controlador;
+    final bloques = c.bloquesDe(widget.entrega.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Bloques de estudio',
+          style: tema.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (bloques.isEmpty)
+          Text(
+            widget.entrega.horasEstimadas == null
+                ? 'Agrega las horas estimadas (Editar) para que la aplicación '
+                      'te sugiera bloques, o crea uno a mano.'
+                : 'Aún no hay bloques. Puedes pedir una sugerencia o crear '
+                      'uno a mano.',
+            key: const Key('sin-bloques'),
+            style: tema.textTheme.bodyMedium?.copyWith(
+              color: esquema.onSurfaceVariant,
+            ),
+          )
+        else
+          for (final bloque in bloques)
+            ListTile(
+              key: Key('bloque-${bloque.id}'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_available_outlined),
+              title: Text(formatearRango(bloque.inicio, bloque.fin)),
+              trailing: IconButton(
+                key: Key('borrar-bloque-${bloque.id}'),
+                tooltip: 'Quitar bloque',
+                icon: const Icon(Icons.close),
+                onPressed: _ocupado ? null : () => _quitar(bloque),
+              ),
+            ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('boton-sugerir-bloques'),
+                onPressed: _ocupado ? null : _sugerir,
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const Text('Sugerir bloques'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  side: BorderSide(color: esquema.outlineVariant),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('boton-agregar-bloque'),
+                onPressed: _ocupado ? null : _agregar,
+                icon: const Icon(Icons.add),
+                label: const Text('Agregar bloque'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  side: BorderSide(color: esquema.outlineVariant),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _sugerir() async {
+    setState(() => _ocupado = true);
+    final (guardados, error) = await widget.controlador.generarBloques(
+      widget.entrega.id,
+    );
+    if (!mounted) return;
+    setState(() => _ocupado = false);
+    if (error != null) {
+      _aviso(error);
+    } else if (guardados == 0) {
+      _aviso(
+        widget.entrega.horasEstimadas == null
+            ? 'Primero indica las horas estimadas de la entrega.'
+            : 'No hay huecos libres para más bloques antes de la fecha límite.',
+      );
+    } else {
+      _aviso(
+        guardados == 1
+            ? 'Se agregó 1 bloque de estudio'
+            : 'Se agregaron $guardados bloques de estudio',
+      );
+    }
+  }
+
+  Future<void> _quitar(BloqueEstudio bloque) async {
+    setState(() => _ocupado = true);
+    final error = await widget.controlador.eliminarBloque(bloque.id);
+    if (!mounted) return;
+    setState(() => _ocupado = false);
+    if (error != null) _aviso(error);
+  }
+
+  Future<void> _agregar() async {
+    final ahora = widget.controlador.ahora;
+    final dia = await showDatePicker(
+      context: context,
+      initialDate: ahora,
+      firstDate: DateTime(ahora.year, ahora.month, ahora.day),
+      lastDate: widget.entrega.fechaLimite,
+    );
+    if (dia == null || !mounted) return;
+    final inicioHora = await showTimePicker(
+      context: context,
+      helpText: 'HORA DE INICIO',
+      initialTime: const TimeOfDay(hour: 16, minute: 0),
+    );
+    if (inicioHora == null || !mounted) return;
+    final finHora = await showTimePicker(
+      context: context,
+      helpText: 'HORA DE FIN',
+      initialTime: TimeOfDay(hour: (inicioHora.hour + 1) % 24, minute: 0),
+    );
+    if (finHora == null || !mounted) return;
+    final inicio = DateTime(
+      dia.year,
+      dia.month,
+      dia.day,
+      inicioHora.hour,
+      inicioHora.minute,
+    );
+    final fin = DateTime(
+      dia.year,
+      dia.month,
+      dia.day,
+      finHora.hour,
+      finHora.minute,
+    );
+    setState(() => _ocupado = true);
+    final error = await widget.controlador.registrarBloque(
+      entregaId: widget.entrega.id,
+      inicio: inicio,
+      fin: fin,
+    );
+    if (!mounted) return;
+    setState(() => _ocupado = false);
+    _aviso(error ?? 'Bloque agregado');
+  }
+
+  void _aviso(String texto) {
+    final mensajero = ScaffoldMessenger.of(context);
+    mensajero.hideCurrentSnackBar();
+    mensajero.showSnackBar(SnackBar(content: Text(texto)));
   }
 }

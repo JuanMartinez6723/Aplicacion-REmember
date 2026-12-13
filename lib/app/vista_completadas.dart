@@ -35,8 +35,7 @@ class VistaCompletadas extends StatelessWidget {
       return const EstadoMensaje(
         icono: Icons.history_outlined,
         titulo: 'Aún no hay entregas completadas',
-        detalle:
-            'Aquí verás lo que completes durante los últimos 7 días.',
+        detalle: 'Aquí verás lo que completes durante los últimos 7 días.',
       );
     }
     final lista = c.completadasFiltradas;
@@ -193,8 +192,7 @@ class _EstadoTarjetaCompletada extends State<_TarjetaCompletada> {
                                   const SizedBox(width: 4),
                                   Text(
                                     widget.cuando,
-                                    style:
-                                        tema.textTheme.labelMedium?.copyWith(
+                                    style: tema.textTheme.labelMedium?.copyWith(
                                       color: esquema.primary,
                                       fontWeight: FontWeight.w700,
                                     ),

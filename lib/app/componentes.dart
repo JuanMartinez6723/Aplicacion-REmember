@@ -89,20 +89,27 @@ class TarjetaEntrega extends StatelessWidget {
                           ),
                         ),
                         Tooltip(
-                          message: 'Importancia ${entrega.importancia.etiqueta}',
+                          message:
+                              'Importancia ${entrega.importancia.etiqueta}',
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 Icons.flag_outlined,
                                 size: 16,
-                                color: colorDeImportancia(entrega.importancia, esquema),
+                                color: colorDeImportancia(
+                                  entrega.importancia,
+                                  esquema,
+                                ),
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 entrega.importancia.etiqueta,
                                 style: tema.textTheme.bodySmall?.copyWith(
-                                  color: colorDeImportancia(entrega.importancia, esquema),
+                                  color: colorDeImportancia(
+                                    entrega.importancia,
+                                    esquema,
+                                  ),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -175,10 +182,7 @@ class EstadoMensaje extends StatelessWidget {
                   ),
                 ),
               ],
-              if (accion != null) ...[
-                const SizedBox(height: 20),
-                accion!,
-              ],
+              if (accion != null) ...[const SizedBox(height: 20), accion!],
             ],
           ),
         ),

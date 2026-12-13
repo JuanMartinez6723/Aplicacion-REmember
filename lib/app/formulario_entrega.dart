@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/modelos.dart';
 import 'controlador_entregas.dart';
@@ -10,11 +11,7 @@ import 'formato.dart';
 /// Los mensajes de error se muestran dentro del formulario y lo que la persona
 /// escribió se conserva, para que pueda corregir sin volver a empezar.
 class FormularioEntrega extends StatefulWidget {
-  const FormularioEntrega({
-    super.key,
-    required this.controlador,
-    this.entrega,
-  });
+  const FormularioEntrega({super.key, required this.controlador, this.entrega});
 
   final ControladorEntregas controlador;
 
@@ -28,7 +25,9 @@ class FormularioEntrega extends StatefulWidget {
 class _EstadoFormularioEntrega extends State<FormularioEntrega> {
   late final TextEditingController _titulo;
   late final TextEditingController _descripcion;
+  late final TextEditingController _horas;
   late Importancia _importancia;
+  late NivelRecordatorio _nivel;
   String? _materiaId;
   DateTime? _fecha;
   bool _fechaCambiada = false;
@@ -41,9 +40,14 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
   void initState() {
     super.initState();
     _titulo = TextEditingController(text: widget.entrega?.titulo ?? '');
-    _descripcion =
-        TextEditingController(text: widget.entrega?.descripcion ?? '');
+    _descripcion = TextEditingController(
+      text: widget.entrega?.descripcion ?? '',
+    );
+    _horas = TextEditingController(
+      text: widget.entrega?.horasEstimadas?.toString() ?? '',
+    );
     _importancia = widget.entrega?.importancia ?? Importancia.media;
+    _nivel = widget.entrega?.nivelRecordatorio ?? NivelRecordatorio.normal;
     _materiaId = widget.entrega?.materiaId;
     _fecha = widget.entrega?.fechaLimite;
   }
@@ -52,6 +56,7 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
   void dispose() {
     _titulo.dispose();
     _descripcion.dispose();
+    _horas.dispose();
     super.dispose();
   }
 
@@ -136,6 +141,24 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
                       ),
                       onChanged: (_) => _limpiarError(),
                     ),
+                    const SizedBox(height: 20),
+                    _Etiqueta('Horas estimadas de trabajo (opcional)'),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const Key('campo-horas'),
+                      controller: _horas,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: _decoracion(
+                        context,
+                        'Ej. 4 (sirve para sugerir bloques de estudio)',
+                      ),
+                      onChanged: (_) => _limpiarError(),
+                    ),
+                    const SizedBox(height: 20),
+                    _Etiqueta('Recordatorios'),
+                    const SizedBox(height: 8),
+                    _selectorNivel(context),
                     if (_error != null) ...[
                       const SizedBox(height: 16),
                       _BannerError(mensaje: _error!),
@@ -197,9 +220,9 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
                 onSelected: _editando
                     ? null
                     : (_) => setState(() {
-                          _materiaId = materia.id;
-                          _error = null;
-                        }),
+                        _materiaId = materia.id;
+                        _error = null;
+                      }),
               ),
             if (!_editando)
               ActionChip(
@@ -215,9 +238,8 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
           const SizedBox(height: 8),
           Text(
             'Primero registra una materia.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: esquema.onSurfaceVariant,
-                ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: esquema.onSurfaceVariant),
           ),
         ],
       ],
@@ -252,6 +274,49 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
               _error = null;
             }),
           ),
+      ],
+    );
+  }
+
+  Widget _selectorNivel(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final nivel in NivelRecordatorio.values)
+              ChoiceChip(
+                key: Key('nivel-${nivel.valor}'),
+                label: Text(nivel.etiqueta),
+                selected: _nivel == nivel,
+                showCheckmark: false,
+                backgroundColor: Colors.transparent,
+                selectedColor: esquema.primary.withValues(alpha: 0.16),
+                side: BorderSide(
+                  color: _nivel == nivel
+                      ? esquema.primary
+                      : esquema.outlineVariant,
+                ),
+                labelStyle: TextStyle(
+                  color: _nivel == nivel ? esquema.primary : esquema.onSurface,
+                ),
+                onSelected: (_) => setState(() {
+                  _nivel = nivel;
+                  _error = null;
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Avisa ${_nivel.descripcion}.',
+          key: const Key('descripcion-nivel'),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: esquema.onSurfaceVariant),
+        ),
       ],
     );
   }
@@ -306,8 +371,13 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
       initialTime: TimeOfDay.fromDateTime(inicial),
     );
     if (hora == null || !mounted) return;
-    final elegida =
-        DateTime(dia.year, dia.month, dia.day, hora.hour, hora.minute);
+    final elegida = DateTime(
+      dia.year,
+      dia.month,
+      dia.day,
+      hora.hour,
+      hora.minute,
+    );
     setState(() {
       _fecha = elegida;
       // Volver a elegir la fecha original no cuenta como cambio: así una
@@ -342,6 +412,9 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
             // El texto en blanco borra la descripción.
             descripcion: _descripcion.text,
             importancia: _importancia,
+            horasEstimadas: int.tryParse(_horas.text.trim()),
+            cambiarHorasEstimadas: true,
+            nivelRecordatorio: _nivel,
           )
         : await widget.controlador.registrarEntrega(
             materiaId: _materiaId!,
@@ -349,6 +422,8 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
             fechaLimite: _fecha!,
             descripcion: _descripcion.text,
             importancia: _importancia,
+            horasEstimadas: int.tryParse(_horas.text.trim()),
+            nivelRecordatorio: _nivel,
           );
     if (!mounted) return;
     if (error == null) {
@@ -371,9 +446,8 @@ class _Etiqueta extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       texto,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(fontWeight: FontWeight.w700),
     );
   }
 }

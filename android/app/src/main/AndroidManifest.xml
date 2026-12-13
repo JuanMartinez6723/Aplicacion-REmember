@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sin este permiso la versión de producción (release) no puede hablar
+         con Supabase; el manifiesto de depuración ya lo trae. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="recordatorios_entregas"
+        android:label="REmember"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -15,8 +15,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('muestra el nombre, la versión, el autor y el repositorio',
-      (tester) async {
+  testWidgets('muestra el nombre, la versión, el autor y el repositorio', (
+    tester,
+  ) async {
     await mostrar(tester);
 
     expect(find.text(nombreApp), findsOneWidget);
@@ -26,13 +27,13 @@ void main() {
     expect(find.text(urlRepositorio), findsOneWidget);
   });
 
-  testWidgets('explica cómo usarla y las cinco reglas', (tester) async {
+  testWidgets('explica cómo usarla y las seis reglas', (tester) async {
     await mostrar(tester);
 
     expect(find.text('Cómo usarla'), findsOneWidget);
     expect(find.text('Busca y filtra'), findsOneWidget);
     expect(find.text('Reglas que aplica'), findsOneWidget);
-    for (final regla in ['R1', 'R2', 'R3', 'R4', 'R5']) {
+    for (final regla in ['R1', 'R2', 'R3', 'R4', 'R5', 'R6']) {
       expect(find.text(regla), findsOneWidget);
     }
   });
@@ -49,8 +50,10 @@ void main() {
       },
     );
     addTearDown(
-      () => tester.binding.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, null),
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
     );
     await mostrar(tester);
 
@@ -63,9 +66,10 @@ void main() {
 
   test('la versión mostrada coincide con la de pubspec.yaml', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
-    final coincidencia =
-        RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)', multiLine: true)
-            .firstMatch(pubspec);
+    final coincidencia = RegExp(
+      r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)',
+      multiLine: true,
+    ).firstMatch(pubspec);
 
     expect(coincidencia, isNotNull);
     expect(coincidencia!.group(1), versionApp);

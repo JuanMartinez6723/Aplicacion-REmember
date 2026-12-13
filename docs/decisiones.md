@@ -23,11 +23,15 @@ estudio sugeridos, notificaciones del navegador o del celular, importación del 
 
 | Regla | Ejemplo | Mensaje al usuario |
 |---|---|---|
-| **R1.** La fecha límite debe ser posterior al momento actual. | Con "ahora" = 6 dic 3:00 p. m.: 6 dic 1:00 p. m. se rechaza; 8 dic 11:59 p. m. se acepta. **Borde:** una fecha exactamente igual a "ahora" se rechaza; un minuto después se acepta. | "La fecha límite debe ser posterior al momento actual; elige una fecha futura." |
+| **R1.** La fecha límite debe ser posterior al momento actual. | Con "ahora" = 6 dic 3:00 p. m.: 6 dic 1:00 p. m. se rechaza; 8 dic 11:59 p. m. se acepta. **Borde:** una fecha exactamente igual a "ahora" se rechaza; un minuto después se acepta. | "La fecha límite ya pasó; elige una fecha futura." |
 | **R2.** No se repite una entrega con el mismo título en la misma materia (sin distinguir mayúsculas ni espacios sobrantes). | "Taller 1" y " taller 1 " en la misma materia: se rechaza. En otra materia: se acepta. | "Ya existe una entrega llamada "Taller 1" en esta materia." |
 | **R3.** Una entrega completada no se puede completar de nuevo ni editar. | Completar dos veces: se rechaza. Editar tras completar: se rechaza. | "Esta entrega ya fue marcada como completada." / "No se puede editar una entrega que ya fue completada." |
 | **R4.** Solo se pueden eliminar entregas pendientes. Las completadas se conservan. | Eliminar una pendiente (incluso vencida): se acepta y desaparece. Eliminar una completada: se rechaza. Al eliminar una entrega, su título se puede volver a usar (R2). | "No se puede eliminar una entrega que ya fue completada." |
 | **R5.** Una materia con entregas pendientes no se puede eliminar. | Con una o más pendientes: se rechaza y el mensaje dice cuántas. Solo con completadas, o sin entregas: se elimina (con su historial). Al eliminarla, su nombre se puede volver a usar. | "No se puede eliminar "X" porque tiene N entregas pendientes. Complétalas o elimínalas primero." |
+| **R6.** Un bloque de estudio no puede cruzarse con una clase ni con otro bloque. | Clase de 8:00 a 10:00: un bloque de 9:00 a 11:00 se rechaza; uno de 10:00 a 11:00 se acepta (puede empezar justo cuando termina la clase). **Borde:** dos bloques pegados (10:00-11:00 y 11:00-12:00) se aceptan. | "Este bloque se cruza con tu clase de 8:00 a 10:00" |
+
+En el correo a la profesora estas reglas se llamaron "Regla 1" (bloques, aquí R6) y "Regla 2"
+(fecha futura, aquí R1); en el código conservan su numeración original.
 
 Decisión sobre un caso límite: **sí se permite completar una entrega ya vencida**, porque
 registrar una entrega tardía es mejor que dejarla pendiente para siempre.
@@ -229,6 +233,50 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
   están en español en el código, así que no hace falta inicializar `intl`.
 - **Limitación:** no hay vista de semana ni de día, ni se arrastran entregas para cambiar su
   fecha. Registrar una entrega desde un día con la fecha ya puesta queda en el backlog.
+
+### D14. Preparación para Android (fuera de esta entrega)
+
+- **Qué se hizo:** la aplicación ya está pensada para pantallas angostas (barra lateral que se
+  abre sobre la lista, logo reducido, calendario flexible) y se dejó lo mínimo para empaquetarla
+  como APK más adelante. El alcance acordado con la profesora es una aplicación web adaptable a
+  celular (D1), así que la versión nativa **no se entrega ni se ofrece como funcional**.
+- **Ya incluido:** permiso `INTERNET` y nombre "REmember" en el manifiesto de Android (el
+  manifiesto de producción no trae el permiso por defecto) y el botón "atrás" del celular, que
+  cierra el menú o vuelve a Pendientes (con prueba).
+- **Pendiente:** instalar el SDK de Android, probar en un dispositivo y compilar el APK en el CI.
+  El flujo con el paso del APK quedó guardado en `docs/android/ci-con-apk.yml` para aplicarlo
+  cuando se retome. El APK se firmaría con la llave de depuración (suficiente para pruebas; una
+  tienda exigiría una llave propia).
+
+### D15. Alcance del correo: horario, horas estimadas, niveles de recordatorio y bloques
+
+- **Contexto:** el correo a la profesora prometía registrar materias **y horario de clases**,
+  entregas con **horas estimadas**, tres **niveles de recordatorio**, **bloques de estudio
+  sugeridos** (empezando por la fecha límite más cercana), la regla de no cruce y avisos en
+  la app y en el navegador. La segunda fase había cubierto la usabilidad, pero no esto.
+- **Datos:** `entregas.horas_estimadas` (1 a 80, opcional) y `entregas.nivel_recordatorio`
+  (por defecto normal); tablas `horarios_clase` (día 1-7 y minutos desde medianoche) y
+  `bloques_estudio` (con `on delete cascade` desde materia y entrega).
+- **Recordatorios (`lib/domain/recordatorios.dart`):** función pura que calcula los momentos
+  de aviso de cada nivel; el reloj inyectado permite probarla sin esperar. "Aviso vigente"
+  es el último momento que ya pasó de una entrega pendiente que aún no vence. Intensivo no
+  avisa de 22:00 a 7:00 (decisión: horas de descanso fijas, sin configuración).
+- **Notificación del navegador:** interfaz `Notificador` con una implementación web
+  (*Notification API* por `dart:js_interop`) y una nula para pruebas y otras plataformas.
+  Solo se pide permiso cuando la persona toca "Activar avisos del navegador", y cada aviso
+  se notifica una sola vez. Un temporizador de un minuto recalcula los avisos; con la
+  pestaña cerrada no hay notificación (queda en el backlog).
+- **Bloques (`lib/domain/bloques.dart`):** algoritmo simple y determinista: avanza en pasos de
+  30 minutos desde el próximo cuarto de hora, salta horas de descanso, clases y bloques
+  ocupados, y arma bloques de 30 minutos a 2 horas hasta cubrir las horas estimadas que aún
+  no tienen bloque. La sugerencia siempre se guarda pasando por R6, así que una sugerencia
+  nunca viola la regla.
+- **R6:** un bloque no puede cruzarse con una clase ni con otro bloque, debe estar en el
+  futuro y terminar antes de la fecha límite. Tocar el borde se permite.
+- **Mensaje de R1:** vuelve al texto del correo ("La fecha límite ya pasó; elige una fecha
+  futura."); una fecha igual a "ahora" cuenta como ya pasada.
+- **Fuera de alcance:** importar el calendario del campus (la profesora lo marcó como
+  opcional) y adaptar el nivel automáticamente al historial de la persona.
 
 ## Riesgos
 

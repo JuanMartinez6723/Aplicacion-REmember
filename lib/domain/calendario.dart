@@ -63,12 +63,20 @@ String descripcionDelDia(DateTime dia) {
 List<DateTime> diasDeLaCuadricula(DateTime mes) {
   final primero = primerDiaDelMes(mes);
   final ultimo = DateTime(mes.year, mes.month + 1, 0);
-  final inicio = DateTime(primero.year, primero.month, 1 - (primero.weekday - 1));
-  final fin = DateTime(ultimo.year, ultimo.month, ultimo.day + (7 - ultimo.weekday));
+  final inicio = DateTime(
+    primero.year,
+    primero.month,
+    1 - (primero.weekday - 1),
+  );
+  final fin = DateTime(
+    ultimo.year,
+    ultimo.month,
+    ultimo.day + (7 - ultimo.weekday),
+  );
   final dias = <DateTime>[];
   // Se construye con el constructor de fecha (no sumando 24 horas) para que
   // los cambios de hora no corran los días.
-  for (var i = 0;; i++) {
+  for (var i = 0; ; i++) {
     final dia = DateTime(inicio.year, inicio.month, inicio.day + i);
     dias.add(dia);
     if (dia == fin) break;
