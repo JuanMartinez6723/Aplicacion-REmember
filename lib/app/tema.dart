@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../domain/modelos.dart';
+
 /// Tema visual de la aplicación: sobrio, con tonos suaves y buen contraste.
 /// Modo oscuro por defecto y modo claro opcional. Para ajustar colores o la
 /// tipografía basta con editar este archivo.
@@ -73,5 +75,17 @@ class TemaApp {
       return oscuro
           ? (fondo: const Color(0xFF262C34), texto: const Color(0xFFA7AFBB))
           : (fondo: const Color(0xFFE6EAEF), texto: const Color(0xFF4A5461));
+  }
+}
+
+/// Color con el que se muestra cada nivel de importancia.
+Color colorDeImportancia(Importancia nivel, ColorScheme esquema) {
+  switch (nivel) {
+    case Importancia.alta:
+      return esquema.error;
+    case Importancia.media:
+      return esquema.primary;
+    case Importancia.baja:
+      return esquema.onSurfaceVariant;
   }
 }

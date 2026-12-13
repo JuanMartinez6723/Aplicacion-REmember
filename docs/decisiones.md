@@ -26,6 +26,7 @@ estudio sugeridos, notificaciones del navegador o del celular, importación del 
 | **R1.** La fecha límite debe ser posterior al momento actual. | Con "ahora" = 6 dic 3:00 p. m.: 6 dic 1:00 p. m. se rechaza; 8 dic 11:59 p. m. se acepta. **Borde:** una fecha exactamente igual a "ahora" se rechaza; un minuto después se acepta. | "La fecha límite debe ser posterior al momento actual; elige una fecha futura." |
 | **R2.** No se repite una entrega con el mismo título en la misma materia (sin distinguir mayúsculas ni espacios sobrantes). | "Taller 1" y " taller 1 " en la misma materia: se rechaza. En otra materia: se acepta. | "Ya existe una entrega llamada "Taller 1" en esta materia." |
 | **R3.** Una entrega completada no se puede completar de nuevo ni editar. | Completar dos veces: se rechaza. Editar tras completar: se rechaza. | "Esta entrega ya fue marcada como completada." / "No se puede editar una entrega que ya fue completada." |
+| **R4.** Solo se pueden eliminar entregas pendientes. Las completadas se conservan. | Eliminar una pendiente (incluso vencida): se acepta y desaparece. Eliminar una completada: se rechaza. Al eliminar una entrega, su título se puede volver a usar (R2). | "No se puede eliminar una entrega que ya fue completada." |
 
 Decisión sobre un caso límite: **sí se permite completar una entrega ya vencida**, porque
 registrar una entrega tardía es mejor que dejarla pendiente para siempre.
@@ -134,6 +135,26 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
 - **Doble defensa:** el límite de 500 caracteres y los tres niveles de importancia se validan en el servicio y también con restricciones `check` en la base de datos (igual que R2).
 - **Privacidad en los registros:** la descripción, igual que el título, nunca se escribe en los registros (D8); hay una prueba que lo comprueba.
 - **Orden de la lista:** sigue siendo por fecha límite. La importancia se muestra como etiqueta y se usará para filtrar.
+
+### D10. Eliminar entregas (borrado real) y pantalla de detalle
+
+- **Qué se decidió:** una entrega pendiente se puede eliminar y desaparece de forma permanente
+  (borrado real, no oculto). Las completadas no se pueden eliminar (regla **R4**): son el
+  registro de lo que la persona ya hizo y alimentarán la vista "Completadas".
+- **Por qué borrado real:** un borrado lógico (marcar como eliminada) obligaría a filtrar en
+  cada consulta y mantendría el título ocupado para R2. Se compensa con una confirmación
+  antes de borrar ("se borrará para siempre").
+- **Doble defensa de R4:** el servicio rechaza eliminar una completada y, además, la política de
+  la base de datos (`entregas_eliminar_pendientes`, en `supabase/schema.sql`) solo permite
+  borrar filas con `completada = false`. Una prueba de integración borra con la clave pública,
+  saltándose el servicio, y comprueba que la completada sigue ahí.
+- **Detalle de la entrega:** tocar una tarjeta abre una pantalla con toda la información
+  (materia, plazo, fecha, importancia, descripción) y las acciones Completar, Editar y Eliminar.
+  El botón Completar salió de las tarjetas (era fácil de tocar por error y no se entendía) y
+  ahora tiene texto y mayor contraste.
+- **Limitación:** sin inicio de sesión (D4), cualquiera con la clave pública puede crear,
+  editar y borrar entregas pendientes; solo las completadas quedan protegidas. Borrar una
+  materia sigue borrando sus entregas en cascada, pero la aplicación no ofrece esa acción.
 
 ## Riesgos
 

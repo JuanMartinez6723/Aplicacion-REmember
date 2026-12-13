@@ -37,6 +37,7 @@ Datos relacionados: **materias** y **entregas** (una materia tiene muchas entreg
 | **R1** | La fecha límite debe ser posterior al momento actual. Una fecha igual a "ahora" se rechaza. | "La fecha límite debe ser posterior al momento actual; elige una fecha futura." |
 | **R2** | No se repite una entrega con el mismo título en la misma materia (sin distinguir mayúsculas ni espacios sobrantes). | "Ya existe una entrega llamada "…" en esta materia." |
 | **R3** | Una entrega completada no se puede completar de nuevo ni editar. | "Esta entrega ya fue marcada como completada." / "No se puede editar una entrega que ya fue completada." |
+| **R4** | Solo se pueden eliminar entregas pendientes; las completadas se conservan. | "No se puede eliminar una entrega que ya fue completada." |
 
 Ejemplos y casos límite: [`docs/decisiones.md`](docs/decisiones.md).
 Si el servicio de datos no responde, la pantalla lo explica ("No se pudo conectar con el
@@ -267,7 +268,7 @@ La aplicación escribe eventos en la consola del navegador, con fecha UTC, nivel
 |---|---|---|
 | `aplicacion_iniciada`, `configuracion_incompleta` | INFO / ERROR | — |
 | `materia_registrada`, `entrega_registrada`, `entrega_editada`, `entrega_completada` | INFO | Solo el identificador (`entregaId`) |
-| `regla_rechazada` | ADVERTENCIA | `regla=R1/R2/R3` (y la operación en R3) |
+| `regla_rechazada` | ADVERTENCIA | `regla=R1/R2/R3/R4` (y la operación en R3) |
 | `duplicado_rechazado_por_base_de_datos` | ADVERTENCIA | — |
 | `servicio_no_disponible` | ERROR | `tipo=conexion/tiempo_agotado/postgrest` y código |
 

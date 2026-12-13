@@ -172,6 +172,95 @@ void main() {
         );
       });
 
+      test('eliminar una entrega pendiente la borra de la base de datos',
+          () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final materia =
+            await servicio.registrarMateria('Prueba eliminar $sufijo');
+        materiasCreadas.add(materia.id);
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Para eliminar $sufijo',
+          fechaLimite: DateTime(2026, 12, 9, 10, 0),
+        );
+
+        await servicio.eliminarEntrega(entrega.id);
+
+        final otroCliente = SupabaseClient(
+          ConfiguracionSupabase.url,
+          ConfiguracionSupabase.clave,
+        );
+        final releida =
+            await RepositorioSupabase(otroCliente).buscarEntrega(entrega.id);
+        expect(releida, isNull);
+      });
+
+      test('R4: el servicio rechaza eliminar una entrega completada',
+          () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final materia = await servicio.registrarMateria('Prueba R4 $sufijo');
+        materiasCreadas.add(materia.id);
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Completada $sufijo',
+          fechaLimite: DateTime(2026, 12, 9, 10, 0),
+        );
+        await servicio.completarEntrega(entrega.id);
+
+        await expectLater(
+          servicio.eliminarEntrega(entrega.id),
+          throwsA(isA<ReglaDeNegocioException>()),
+        );
+        expect(
+          await RepositorioSupabase(cliente).buscarEntrega(entrega.id),
+          isNotNull,
+        );
+      });
+
+      test(
+          'R4 también la protege la base de datos si se salta el servicio: '
+          'una entrega completada no se borra', () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final materia =
+            await servicio.registrarMateria('Prueba R4 base $sufijo');
+        materiasCreadas.add(materia.id);
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Completada $sufijo',
+          fechaLimite: DateTime(2026, 12, 9, 10, 0),
+        );
+        await servicio.completarEntrega(entrega.id);
+
+        // Borrado directo con la clave pública, sin pasar por el servicio.
+        final borradas = await cliente
+            .from('entregas')
+            .delete()
+            .eq('id', entrega.id)
+            .select();
+
+        expect(borradas, isEmpty);
+        expect(
+          await RepositorioSupabase(cliente).buscarEntrega(entrega.id),
+          isNotNull,
+        );
+      });
+
+      test('eliminar una entrega que ya no existe no se reporta como servicio '
+          'caído', () async {
+        final repositorio = RepositorioSupabase(cliente);
+
+        await expectLater(
+          repositorio.eliminarEntrega('00000000-0000-4000-8000-000000000000'),
+          throwsA(
+            isA<ReglaDeNegocioException>().having(
+              (e) => e.mensaje,
+              'mensaje',
+              'La entrega indicada no existe.',
+            ),
+          ),
+        );
+      });
+
       test(
           'actualizar una entrega que ya no existe no se reporta como servicio '
           'caído', () async {

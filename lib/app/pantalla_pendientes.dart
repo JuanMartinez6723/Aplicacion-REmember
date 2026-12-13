@@ -4,6 +4,7 @@ import '../domain/modelos.dart';
 import 'controlador_entregas.dart';
 import 'formato.dart';
 import 'formulario_entrega.dart';
+import 'pantalla_detalle_entrega.dart';
 import 'tema.dart';
 
 /// Pantalla principal: entregas pendientes, de la fecha límite más cercana a
@@ -69,7 +70,7 @@ class _EstadoPantallaPendientes extends State<PantallaPendientes> {
           floatingActionButton: FloatingActionButton.extended(
             backgroundColor: esquema.primary,
             foregroundColor: esquema.onPrimary,
-            onPressed: () => _abrirFormulario(),
+            onPressed: _abrirFormulario,
             icon: const Icon(Icons.add),
             label: const Text('Nueva entrega'),
           ),
@@ -123,9 +124,7 @@ class _EstadoPantallaPendientes extends State<PantallaPendientes> {
                 entrega: entrega,
                 materia: c.nombreMateria(entrega.materiaId),
                 etiqueta: c.etiquetaPlazo(entrega),
-                alEditar: () => _abrirFormulario(entrega: entrega),
-                completando: c.estaCompletando(entrega.id),
-                alCompletar: () => _completar(entrega),
+                alAbrir: () => _abrirDetalle(entrega),
               );
             },
           ),
@@ -134,45 +133,29 @@ class _EstadoPantallaPendientes extends State<PantallaPendientes> {
     );
   }
 
-  Future<void> _abrirFormulario({Entrega? entrega}) async {
+  Future<void> _abrirFormulario() async {
     final guardado = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => FormularioEntrega(
-          controlador: widget.controlador,
-          entrega: entrega,
-        ),
+        builder: (_) => FormularioEntrega(controlador: widget.controlador),
       ),
     );
     if (guardado == true && mounted) {
-      _mostrarAviso(entrega == null ? 'Entrega registrada' : 'Cambios guardados');
+      _mostrarAviso('Entrega registrada');
     }
   }
 
-  Future<void> _completar(Entrega entrega) async {
-    if (widget.controlador.estaCompletando(entrega.id)) return;
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (contextoDialogo) => AlertDialog(
-        title: const Text('¿Marcar como completada?'),
-        content: Text(
-          '"${entrega.titulo}" saldrá de tus pendientes y ya no podrás editarla.',
+  /// Abre el detalle de la entrega. Si allí se completa o se elimina, la
+  /// pantalla de detalle se cierra y devuelve el aviso que se debe mostrar.
+  Future<void> _abrirDetalle(Entrega entrega) async {
+    final aviso = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => PantallaDetalleEntrega(
+          controlador: widget.controlador,
+          entregaId: entrega.id,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(contextoDialogo).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(contextoDialogo).pop(true),
-            child: const Text('Sí, completar'),
-          ),
-        ],
       ),
     );
-    if (confirmado != true) return;
-    final error = await widget.controlador.completarEntrega(entrega.id);
-    if (!mounted) return;
-    _mostrarAviso(error ?? 'Entrega completada');
+    if (aviso != null && mounted) _mostrarAviso(aviso);
   }
 
   void _mostrarAviso(String texto) {
@@ -216,28 +199,13 @@ class _TarjetaEntrega extends StatelessWidget {
     required this.entrega,
     required this.materia,
     required this.etiqueta,
-    required this.alEditar,
-    required this.alCompletar,
-    required this.completando,
+    required this.alAbrir,
   });
 
   final Entrega entrega;
   final String materia;
   final String etiqueta;
-  final VoidCallback alEditar;
-  final VoidCallback alCompletar;
-  final bool completando;
-
-  Color _colorImportancia(ColorScheme esquema) {
-    switch (entrega.importancia) {
-      case Importancia.alta:
-        return esquema.error;
-      case Importancia.media:
-        return esquema.primary;
-      case Importancia.baja:
-        return esquema.onSurfaceVariant;
-    }
-  }
+  final VoidCallback alAbrir;
 
   @override
   Widget build(BuildContext context) {
@@ -254,9 +222,9 @@ class _TarjetaEntrega extends StatelessWidget {
         side: BorderSide(color: esquema.outlineVariant),
       ),
       child: InkWell(
-        onTap: alEditar,
+        onTap: alAbrir,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -314,13 +282,13 @@ class _TarjetaEntrega extends StatelessWidget {
                               Icon(
                                 Icons.flag_outlined,
                                 size: 16,
-                                color: _colorImportancia(esquema),
+                                color: colorDeImportancia(entrega.importancia, esquema),
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 entrega.importancia.etiqueta,
                                 style: tema.textTheme.bodySmall?.copyWith(
-                                  color: _colorImportancia(esquema),
+                                  color: colorDeImportancia(entrega.importancia, esquema),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -332,17 +300,12 @@ class _TarjetaEntrega extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Marcar como completada',
-                icon: completando
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check_circle_outline),
-                color: esquema.onSurfaceVariant,
-                onPressed: completando ? null : alCompletar,
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.chevron_right,
+                  color: esquema.onSurfaceVariant,
+                ),
               ),
             ],
           ),

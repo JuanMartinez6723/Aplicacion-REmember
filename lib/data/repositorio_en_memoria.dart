@@ -68,4 +68,13 @@ class RepositorioEnMemoria implements RepositorioEntregas {
     _entregas[indice] = entrega;
     return entrega;
   }
+
+  @override
+  Future<void> eliminarEntrega(String id) async {
+    final antes = _entregas.length;
+    _entregas.removeWhere((e) => e.id == id);
+    if (_entregas.length == antes) {
+      throw StateError('No existe la entrega $id');
+    }
+  }
 }

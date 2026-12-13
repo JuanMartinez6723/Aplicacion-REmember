@@ -22,4 +22,7 @@ abstract class RepositorioEntregas {
   });
 
   Future<Entrega> actualizarEntrega(Entrega entrega);
+
+  /// Borra la entrega de forma permanente.
+  Future<void> eliminarEntrega(String id);
 }

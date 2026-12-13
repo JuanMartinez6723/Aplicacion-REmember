@@ -89,6 +89,12 @@ class ControladorEntregas extends ChangeNotifier {
     });
   }
 
+  Future<String?> eliminarEntrega(String id) {
+    return _intentar(() async {
+      await _servicio.eliminarEntrega(id);
+    });
+  }
+
   /// Indica si la entrega se está completando: la pantalla deshabilita su
   /// botón para que no se pida dos veces la misma operación.
   bool estaCompletando(String id) => _completando.contains(id);

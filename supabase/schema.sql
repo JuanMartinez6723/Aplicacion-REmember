@@ -61,10 +61,31 @@ create policy "acceso_publico_materias"
   on public.materias for all to anon
   using (true) with check (true);
 
+-- Entregas: leer, crear y editar sin restricción; borrar SOLO las pendientes.
+-- Es la segunda línea de defensa de la regla R4 (el servicio ya la aplica):
+-- aunque alguien use la clave pública saltándose la aplicación, la base no
+-- borra una entrega completada.
 drop policy if exists "acceso_publico_entregas" on public.entregas;
-create policy "acceso_publico_entregas"
-  on public.entregas for all to anon
+drop policy if exists "entregas_leer" on public.entregas;
+drop policy if exists "entregas_crear" on public.entregas;
+drop policy if exists "entregas_editar" on public.entregas;
+drop policy if exists "entregas_eliminar_pendientes" on public.entregas;
+
+create policy "entregas_leer"
+  on public.entregas for select to anon
+  using (true);
+
+create policy "entregas_crear"
+  on public.entregas for insert to anon
+  with check (true);
+
+create policy "entregas_editar"
+  on public.entregas for update to anon
   using (true) with check (true);
+
+create policy "entregas_eliminar_pendientes"
+  on public.entregas for delete to anon
+  using (not completada);
 
 grant select, insert, update, delete on public.materias to anon;
 grant select, insert, update, delete on public.entregas to anon;
