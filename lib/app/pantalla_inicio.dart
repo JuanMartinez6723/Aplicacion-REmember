@@ -1,0 +1,253 @@
+import 'package:flutter/material.dart';
+
+import '../domain/modelos.dart';
+import 'barra_lateral.dart';
+import 'controlador_entregas.dart';
+import 'formulario_entrega.dart';
+import 'pantalla_detalle_entrega.dart';
+import 'vista_completadas.dart';
+import 'vista_pendientes.dart';
+
+/// Pantalla principal: barra superior, barra lateral y la sección elegida
+/// (pendientes o completadas).
+///
+/// La barra lateral se despliega y se recoge con el botón de menú. En pantallas
+/// anchas (web) empieza abierta y empuja el contenido; en pantallas angostas
+/// (celular) empieza cerrada y se abre sobre el contenido.
+class PantallaInicio extends StatefulWidget {
+  const PantallaInicio({
+    super.key,
+    required this.controlador,
+    required this.modoTema,
+  });
+
+  final ControladorEntregas controlador;
+  final ValueNotifier<ThemeMode> modoTema;
+
+  @override
+  State<PantallaInicio> createState() => _EstadoPantallaInicio();
+}
+
+class _EstadoPantallaInicio extends State<PantallaInicio> {
+  /// Desde este ancho (en píxeles lógicos) la barra lateral queda fija.
+  static const double _anchoBarraFija = 900;
+  static const double _anchoBarra = 300;
+
+  VistaInicio _vista = VistaInicio.pendientes;
+  bool _barraAbierta = false;
+  bool? _ultimaFija;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controlador.cargar();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final esquema = tema.colorScheme;
+    return LayoutBuilder(
+      builder: (context, caja) {
+        final fija = caja.maxWidth >= _anchoBarraFija;
+        // Al cruzar el ancho límite la barra vuelve a su estado inicial.
+        if (_ultimaFija != fija) {
+          _ultimaFija = fija;
+          _barraAbierta = fija;
+        }
+        final barra = BarraLateral(
+          controlador: widget.controlador,
+          modoTema: widget.modoTema,
+          vista: _vista,
+          alElegirVista: (vista) => _elegirVista(vista, fija),
+        );
+        return ListenableBuilder(
+          listenable: widget.controlador,
+          builder: (context, _) {
+            final c = widget.controlador;
+            final enPendientes = _vista == VistaInicio.pendientes;
+            return Scaffold(
+              appBar: AppBar(
+                backgroundColor: tema.scaffoldBackgroundColor,
+                scrolledUnderElevation: 0,
+                centerTitle: false,
+                toolbarHeight: 72,
+                automaticallyImplyLeading: false,
+                leading: IconButton(
+                  key: const Key('boton-menu'),
+                  tooltip: _barraAbierta ? 'Cerrar menú' : 'Abrir menú',
+                  onPressed: () =>
+                      setState(() => _barraAbierta = !_barraAbierta),
+                  icon: Badge(
+                    isLabelVisible: !_barraAbierta &&
+                        c.filtro.hayFiltros(conPeriodo: enPendientes),
+                    label: Text(
+                      '${c.filtro.cantidadActivos(conPeriodo: enPendientes)}',
+                    ),
+                    child: Icon(_barraAbierta ? Icons.menu_open : Icons.menu),
+                  ),
+                ),
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      enPendientes ? 'Mis entregas' : 'Completadas',
+                      style: tema.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      enPendientes ? _resumenPendientes(c) : _resumenCompletadas(c),
+                      style: tema.textTheme.bodySmall?.copyWith(
+                        color: esquema.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              body: fija
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          alignment: Alignment.centerLeft,
+                          child: _barraAbierta
+                              ? Row(
+                                  children: [
+                                    SizedBox(width: _anchoBarra, child: barra),
+                                    VerticalDivider(
+                                      width: 1,
+                                      color: esquema.outlineVariant,
+                                    ),
+                                  ],
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        Expanded(child: _contenido(c)),
+                      ],
+                    )
+                  : Stack(
+                      children: [
+                        Positioned.fill(child: _contenido(c)),
+                        if (_barraAbierta) ..._panelSobrepuesto(barra, caja),
+                      ],
+                    ),
+              floatingActionButton: enPendientes
+                  ? FloatingActionButton.extended(
+                      backgroundColor: esquema.primary,
+                      foregroundColor: esquema.onPrimary,
+                      onPressed: _abrirFormulario,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Nueva entrega'),
+                    )
+                  : null,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// En pantallas angostas: fondo oscuro que cierra la barra al tocarlo y el
+  /// panel que entra deslizándose desde la izquierda.
+  List<Widget> _panelSobrepuesto(Widget barra, BoxConstraints caja) {
+    final ancho = caja.maxWidth * 0.85 < _anchoBarra
+        ? caja.maxWidth * 0.85
+        : _anchoBarra;
+    return [
+      Positioned.fill(
+        child: GestureDetector(
+          key: const Key('fondo-barra'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _barraAbierta = false),
+          child: const ColoredBox(color: Color(0x73000000)),
+        ),
+      ),
+      Positioned(
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: ancho,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: -1, end: 0),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          builder: (context, t, hijo) =>
+              FractionalTranslation(translation: Offset(t, 0), child: hijo),
+          child: Material(
+            elevation: 8,
+            color: Theme.of(context).colorScheme.surface,
+            child: barra,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _contenido(ControladorEntregas c) {
+    return switch (_vista) {
+      VistaInicio.pendientes => VistaPendientes(
+          controlador: c,
+          alAbrir: _abrirDetalle,
+        ),
+      VistaInicio.completadas => VistaCompletadas(controlador: c),
+    };
+  }
+
+  void _elegirVista(VistaInicio vista, bool barraFija) {
+    setState(() {
+      _vista = vista;
+      // En el celular la barra se cierra al navegar; en pantallas anchas sigue
+      // abierta hasta que la persona la recoja.
+      if (!barraFija) _barraAbierta = false;
+    });
+  }
+
+  String _resumenPendientes(ControladorEntregas c) {
+    if (c.errorDeCarga != null) return 'No se pudo cargar';
+    if (c.cargando && c.pendientes.isEmpty) return 'Cargando…';
+    if (c.pendientes.isEmpty) return 'Sin pendientes';
+    if (c.pendientes.length == 1) return '1 pendiente';
+    return '${c.pendientes.length} pendientes';
+  }
+
+  String _resumenCompletadas(ControladorEntregas c) {
+    if (c.errorDeCarga != null) return 'No se pudo cargar';
+    if (c.cargando && c.completadas.isEmpty) return 'Cargando…';
+    if (c.completadas.isEmpty) return 'Ninguna en los últimos 7 días';
+    if (c.completadas.length == 1) return '1 en los últimos 7 días';
+    return '${c.completadas.length} en los últimos 7 días';
+  }
+
+  Future<void> _abrirFormulario() async {
+    final guardado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FormularioEntrega(controlador: widget.controlador),
+      ),
+    );
+    if (guardado == true && mounted) {
+      _mostrarAviso('Entrega registrada');
+    }
+  }
+
+  /// Abre el detalle de la entrega. Si allí se completa o se elimina, la
+  /// pantalla de detalle se cierra y devuelve el aviso que se debe mostrar.
+  Future<void> _abrirDetalle(Entrega entrega) async {
+    final aviso = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => PantallaDetalleEntrega(
+          controlador: widget.controlador,
+          entregaId: entrega.id,
+        ),
+      ),
+    );
+    if (aviso != null && mounted) _mostrarAviso(aviso);
+  }
+
+  void _mostrarAviso(String texto) {
+    final mensajero = ScaffoldMessenger.of(context);
+    mensajero.hideCurrentSnackBar();
+    mensajero.showSnackBar(SnackBar(content: Text(texto)));
+  }
+}

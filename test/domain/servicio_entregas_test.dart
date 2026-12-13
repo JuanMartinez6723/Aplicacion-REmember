@@ -557,6 +557,82 @@ void main() {
     });
   });
 
+  group('Completadas de los últimos 7 días', () {
+    // Se consulta siempre el 13 de diciembre, 3:00 p. m.: el límite queda
+    // en el 6 de diciembre, 3:00 p. m.
+    final consulta = DateTime(2026, 12, 13, 15, 0);
+
+    Future<Entrega> completarEn(String titulo, DateTime momento) async {
+      reloj.avanzarA(DateTime(2026, 12, 1));
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: titulo,
+        fechaLimite: DateTime(2026, 12, 30),
+      );
+      reloj.avanzarA(momento);
+      return servicio.completarEntrega(entrega.id);
+    }
+
+    test('incluye lo completado hace 6 días y excluye lo de hace 8', () async {
+      final reciente = await completarEn('Reciente', DateTime(2026, 12, 7, 10));
+      await completarEn('Antigua', DateTime(2026, 12, 5, 10));
+
+      reloj.avanzarA(consulta);
+      final lista = await servicio.completadasRecientes();
+
+      expect(lista.map((e) => e.id), [reciente.id]);
+    });
+
+    test('borde: exactamente 7 días se incluye; un minuto antes, no',
+        () async {
+      final justo = await completarEn('Justo', DateTime(2026, 12, 6, 15, 0));
+      await completarEn('Un minuto antes', DateTime(2026, 12, 6, 14, 59));
+
+      reloj.avanzarA(consulta);
+      final lista = await servicio.completadasRecientes();
+
+      expect(lista.map((e) => e.id), [justo.id]);
+    });
+
+    test('van de la más reciente a la más antigua', () async {
+      final primera = await completarEn('Primera', DateTime(2026, 12, 8, 9));
+      final segunda = await completarEn('Segunda', DateTime(2026, 12, 10, 9));
+      final tercera = await completarEn('Tercera', DateTime(2026, 12, 9, 9));
+
+      reloj.avanzarA(consulta);
+      final lista = await servicio.completadasRecientes();
+
+      expect(
+        lista.map((e) => e.id),
+        [segunda.id, tercera.id, primera.id],
+      );
+    });
+
+    test('no incluye las pendientes', () async {
+      await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Pendiente',
+        fechaLimite: DateTime(2026, 12, 30),
+      );
+
+      reloj.avanzarA(consulta);
+      expect(await servicio.completadasRecientes(), isEmpty);
+    });
+
+    test('con el paso del tiempo una completada sale de la lista', () async {
+      final entrega = await completarEn('Taller', DateTime(2026, 12, 7, 10));
+
+      reloj.avanzarA(DateTime(2026, 12, 14, 10, 0));
+      expect(
+        (await servicio.completadasRecientes()).map((e) => e.id),
+        [entrega.id],
+      );
+
+      reloj.avanzarA(DateTime(2026, 12, 14, 10, 1));
+      expect(await servicio.completadasRecientes(), isEmpty);
+    });
+  });
+
   group('Descripción, importancia y fecha de completado', () {
     Future<Entrega> crear({String? descripcion, Importancia? importancia}) {
       return servicio.registrarEntrega(
