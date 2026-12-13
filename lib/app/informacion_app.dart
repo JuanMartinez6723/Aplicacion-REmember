@@ -6,7 +6,7 @@ library;
 
 const String nombreApp = 'REmember';
 const String descripcionApp = 'Recordatorios de entregas universitarias';
-const String versionApp = '1.0.0';
+const String versionApp = '2.0.0';
 const String autorApp = 'Juan Esteban Martínez Orobio';
 const String cursoApp = 'Desarrollo de Software II · Universidad del Valle';
 const String urlRepositorio =
