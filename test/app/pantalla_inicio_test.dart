@@ -691,6 +691,23 @@ void main() {
       expect(find.text('Reglas que aplica'), findsOneWidget);
     });
 
+    testWidgets('el calendario se abre desde la barra y muestra el mes actual',
+        (tester) async {
+      await sembrar();
+      await _mostrarPantalla(tester, servicio);
+
+      await _abrirBarra(tester);
+      await tester.tap(find.byKey(const Key('nav-calendario')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Calendario'), findsOneWidget);
+      expect(find.text('Fechas límite por día'), findsOneWidget);
+      expect(find.text('Diciembre 2026'), findsOneWidget);
+      expect(find.byKey(const Key('marca-2026-12-07')), findsOneWidget);
+      // Se puede registrar una entrega desde el calendario.
+      expect(find.text('Nueva entrega'), findsOneWidget);
+    });
+
     testWidgets('el mismo botón abre y cierra la barra en el celular',
         (tester) async {
       await sembrar();

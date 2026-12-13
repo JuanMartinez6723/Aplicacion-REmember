@@ -45,6 +45,12 @@ class ControladorEntregas extends ChangeNotifier {
   List<Entrega> get completadasFiltradas =>
       _filtro.aplicar(_completadas, ahora, conPeriodo: false);
 
+  /// Pendientes para el calendario: cumplen la búsqueda, la materia y la
+  /// importancia (el rango de plazo no se aplica: el calendario ya es una
+  /// vista por fechas).
+  List<Entrega> get pendientesParaCalendario =>
+      _filtro.aplicar(_pendientes, ahora, conPeriodo: false);
+
   /// El momento actual según el reloj de la aplicación.
   DateTime get ahora => _servicio.ahora;
 

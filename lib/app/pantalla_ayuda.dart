@@ -26,6 +26,11 @@ class PantallaAyuda extends StatelessWidget {
           'aparecen los filtros por materia, importancia y plazo.',
     ),
     (
+      'Mira el calendario',
+      'En "Calendario" ves el mes completo: los puntos marcan los días con '
+          'fechas límite y, al tocar un día, aparecen sus entregas.',
+    ),
+    (
       'Completa lo que ya hiciste',
       'Toca una entrega para ver su detalle y márcala como completada. '
           'Aparecerá en "Completadas" durante 7 días.',
