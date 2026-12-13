@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:recordatorios_entregas/app/controlador_entregas.dart';
@@ -26,6 +28,45 @@ class _RepositorioSinServicio extends RepositorioEnMemoria {
     return Future.error(
       const ServicioNoDisponibleException(_mensajeSinConexion),
     );
+  }
+}
+
+/// Repositorio que puede estar caído y volver a funcionar (falla temporal).
+class _RepositorioIntermitente extends RepositorioEnMemoria {
+  bool caido = false;
+
+  @override
+  Future<List<Materia>> listarMaterias() {
+    if (caido) {
+      return Future.error(
+        const ServicioNoDisponibleException(_mensajeSinConexion),
+      );
+    }
+    return super.listarMaterias();
+  }
+
+  @override
+  Future<List<Entrega>> listarEntregas() {
+    if (caido) {
+      return Future.error(
+        const ServicioNoDisponibleException(_mensajeSinConexion),
+      );
+    }
+    return super.listarEntregas();
+  }
+}
+
+/// Repositorio cuya actualización se queda en espera hasta que la prueba la
+/// libera, y que cuenta cuántas actualizaciones recibió.
+class _RepositorioLento extends RepositorioEnMemoria {
+  Completer<void>? pausa;
+  int actualizaciones = 0;
+
+  @override
+  Future<Entrega> actualizarEntrega(Entrega entrega) async {
+    actualizaciones++;
+    if (pausa != null) await pausa!.future;
+    return super.actualizarEntrega(entrega);
   }
 }
 
@@ -110,6 +151,68 @@ void main() {
 
     expect(find.text(_mensajeSinConexion), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets('al reintentar con el servicio recuperado, se cargan las entregas',
+      (tester) async {
+    final repositorio = _RepositorioIntermitente();
+    final servicioIntermitente = ServicioEntregas(repositorio, reloj);
+    final materia = await servicioIntermitente.registrarMateria('Cálculo');
+    await servicioIntermitente.registrarEntrega(
+      materiaId: materia.id,
+      titulo: 'Taller 1',
+      fechaLimite: DateTime(2026, 12, 7, 10, 0),
+    );
+    repositorio.caido = true;
+
+    await _mostrarPantalla(tester, servicioIntermitente);
+    expect(find.text(_mensajeSinConexion), findsOneWidget);
+    expect(find.text('Taller 1'), findsNothing);
+
+    // El servicio vuelve a estar disponible y la persona pulsa "Reintentar".
+    repositorio.caido = false;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_mensajeSinConexion), findsNothing);
+    expect(find.text('Reintentar'), findsNothing);
+    expect(find.text('Taller 1'), findsOneWidget);
+    expect(find.text('Cálculo'), findsOneWidget);
+  });
+
+  testWidgets(
+      'mientras se completa una entrega, su botón queda deshabilitado y no se '
+      'repite la petición', (tester) async {
+    final repositorio = _RepositorioLento();
+    final servicioLento = ServicioEntregas(repositorio, reloj);
+    final materia = await servicioLento.registrarMateria('Cálculo');
+    await servicioLento.registrarEntrega(
+      materiaId: materia.id,
+      titulo: 'Taller 1',
+      fechaLimite: DateTime(2026, 12, 7, 10, 0),
+    );
+    await _mostrarPantalla(tester, servicioLento);
+
+    repositorio.pausa = Completer<void>();
+    await tester.tap(find.byTooltip('Marcar como completada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sí, completar'));
+    // La petición arrancó y sigue en espera.
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final boton = tester.widget<IconButton>(
+      find.byWidgetPredicate(
+        (w) => w is IconButton && w.tooltip == 'Marcar como completada',
+      ),
+    );
+    expect(boton.onPressed, isNull);
+
+    repositorio.pausa!.complete();
+    await tester.pumpAndSettle();
+
+    expect(repositorio.actualizaciones, 1);
+    expect(find.text('Entrega completada'), findsOneWidget);
+    expect(find.text('Taller 1'), findsNothing);
   });
 
   testWidgets('el botón de tema cambia entre modo oscuro y claro',

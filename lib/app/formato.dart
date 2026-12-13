@@ -13,6 +13,16 @@ const List<String> _meses = [
   'dic',
 ];
 
+/// Indica si la fecha elegida es distinta de la original, comparando hasta el
+/// minuto (el selector de hora no trabaja con segundos). Sin fecha original,
+/// cualquier fecha cuenta como un cambio.
+bool cambioLaFecha(DateTime? original, DateTime elegida) {
+  if (original == null) return true;
+  DateTime hastaElMinuto(DateTime f) =>
+      DateTime(f.year, f.month, f.day, f.hour, f.minute);
+  return hastaElMinuto(original) != hastaElMinuto(elegida);
+}
+
 /// Fecha y hora en español corto, por ejemplo "8 dic 2026, 23:59".
 String formatearFechaHora(DateTime fecha) {
   final hora = fecha.hour.toString().padLeft(2, '0');

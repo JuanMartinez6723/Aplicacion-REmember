@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:recordatorios_entregas/data/configuracion.dart';
 import 'package:recordatorios_entregas/data/repositorio_supabase.dart';
 import 'package:recordatorios_entregas/domain/errores.dart';
+import 'package:recordatorios_entregas/domain/modelos.dart';
 import 'package:recordatorios_entregas/domain/reloj.dart';
 import 'package:recordatorios_entregas/domain/servicio_entregas.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -91,6 +92,48 @@ void main() {
 
         final pendientes = await otroServicio.pendientes();
         expect(pendientes.map((e) => e.id), contains(entrega.id));
+
+        // Se conservan también los demás datos, no solo el identificador.
+        final guardada = pendientes.firstWhere((e) => e.id == entrega.id);
+        expect(guardada.titulo, 'Entrega $sufijo');
+        expect(guardada.materiaId, materia.id);
+        expect(guardada.fechaLimite, DateTime(2026, 12, 9, 10, 0));
+        expect(guardada.completada, isFalse);
+
+        // El estado "completada" también persiste con otra conexión nueva.
+        await otroServicio.completarEntrega(entrega.id);
+        final tercerCliente = SupabaseClient(
+          ConfiguracionSupabase.url,
+          ConfiguracionSupabase.clave,
+        );
+        final releida =
+            await RepositorioSupabase(tercerCliente).buscarEntrega(entrega.id);
+        expect(releida?.completada, isTrue);
+        expect(releida?.titulo, 'Entrega $sufijo');
+        expect(releida?.fechaLimite, DateTime(2026, 12, 9, 10, 0));
+      });
+
+      test(
+          'actualizar una entrega que ya no existe no se reporta como servicio '
+          'caído', () async {
+        final repositorio = RepositorioSupabase(cliente);
+        final inexistente = Entrega(
+          id: '00000000-0000-4000-8000-000000000000',
+          materiaId: '00000000-0000-4000-8000-000000000001',
+          titulo: 'Entrega fantasma',
+          fechaLimite: DateTime(2026, 12, 9, 10, 0),
+        );
+
+        await expectLater(
+          repositorio.actualizarEntrega(inexistente),
+          throwsA(
+            isA<ReglaDeNegocioException>().having(
+              (e) => e.mensaje,
+              'mensaje',
+              'La entrega indicada no existe.',
+            ),
+          ),
+        );
       });
 
       test('R2 también la protege la base de datos si se salta el servicio',

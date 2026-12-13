@@ -203,9 +203,14 @@ sin fusionar y rama borrada). Se provocaron dos fallos distintos:
   `env.example.json` con valores de ejemplo.
 - En el CI, la URL y la clave se leen de los *secrets* del repositorio de GitHub
   (`SUPABASE_URL`, `SUPABASE_ANON_KEY`).
-- Se usa únicamente la clave **publicable** (anon) de Supabase, que por diseño es pública y
-  queda protegida por las políticas RLS de la base (decisión D4). Al compilar la versión web
-  se incrusta en el JavaScript; nunca se guarda como archivo en el repositorio ni en la imagen.
+- Se usa únicamente la clave **publicable** (anon) de Supabase, que por diseño es pública. Al
+  compilar la versión web se incrusta en el JavaScript y cualquiera puede extraerla; nunca se
+  guarda como archivo en el repositorio ni en la imagen. Mantenerla fuera del repositorio
+  evita atarla al código, pero **no es lo que protege los datos**: esa protección debe venir
+  de las políticas RLS. En esta versión esas políticas son abiertas para el rol `anon`
+  (decisión D4, sin inicio de sesión), de modo que quien tenga la clave podría leer o
+  modificar datos; la mejora prevista es el inicio de sesión con políticas por usuario
+  (ver `docs/backlog.md`).
 - `.dockerignore` deja fuera `env.json` y el código fuente: la imagen solo recibe `build/web`
   y `nginx.conf`. El contenedor corre sin privilegios de administrador (imagen
   `nginx-unprivileged`).
