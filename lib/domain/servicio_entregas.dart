@@ -11,6 +11,10 @@ import 'repositorio_entregas.dart';
 ///  R1. La fecha límite debe ser posterior al momento actual.
 ///  R2. No se repite una entrega con el mismo título en la misma materia.
 ///  R3. Una entrega completada no se puede completar de nuevo ni editar.
+///
+/// Además de las reglas, cada entrega puede llevar una descripción opcional
+/// (hasta [Entrega.maxDescripcion] caracteres) y un nivel de importancia
+/// (por defecto, media). Al completarla se guarda el momento en que ocurrió.
 class ServicioEntregas {
   final RepositorioEntregas _repositorio;
   final Reloj _reloj;
@@ -47,8 +51,11 @@ class ServicioEntregas {
     required String materiaId,
     required String titulo,
     required DateTime fechaLimite,
+    String? descripcion,
+    Importancia importancia = Importancia.media,
   }) async {
     final tituloLimpio = _validarTitulo(titulo);
+    final descripcionLimpia = _validarDescripcion(descripcion);
     final materia = await _repositorio.buscarMateria(materiaId);
     if (materia == null) {
       throw const ReglaDeNegocioException(
@@ -61,15 +68,21 @@ class ServicioEntregas {
       materiaId: materiaId,
       titulo: tituloLimpio,
       fechaLimite: fechaLimite,
+      descripcion: descripcionLimpia,
+      importancia: importancia,
     );
     _registro.info('entrega_registrada', {'entregaId': creada.id});
     return creada;
   }
 
+  /// Edita una entrega pendiente. Lo que se deja en `null` no cambia. Para la
+  /// descripción, un texto en blanco la borra.
   Future<Entrega> editarEntrega(
     String id, {
     String? titulo,
     DateTime? fechaLimite,
+    String? descripcion,
+    Importancia? importancia,
   }) async {
     final actual = await _obtenerEntrega(id);
     if (actual.completada) {
@@ -85,9 +98,17 @@ class ServicioEntregas {
     if (fechaLimite != null) {
       _validarFechaFutura(fechaLimite);
     }
+    final nuevaDescripcion =
+        descripcion == null ? null : _validarDescripcion(descripcion);
     await _validarSinDuplicado(actual.materiaId, nuevoTitulo, ignorarId: id);
     final editada = await _repositorio.actualizarEntrega(
-      actual.copiarCon(titulo: nuevoTitulo, fechaLimite: fechaLimite),
+      actual.copiarCon(
+        titulo: nuevoTitulo,
+        fechaLimite: fechaLimite,
+        descripcion: nuevaDescripcion,
+        cambiarDescripcion: descripcion != null,
+        importancia: importancia,
+      ),
     );
     _registro.info('entrega_editada', {'entregaId': editada.id});
     return editada;
@@ -107,7 +128,7 @@ class ServicioEntregas {
       );
     }
     final completada = await _repositorio.actualizarEntrega(
-      actual.copiarCon(completada: true),
+      actual.copiarCon(completada: true, completadaEn: _reloj.ahora()),
     );
     _registro.info('entrega_completada', {'entregaId': completada.id});
     return completada;
@@ -164,6 +185,20 @@ class ServicioEntregas {
       );
     }
     return limpio;
+  }
+
+  /// La descripción es opcional: en blanco equivale a no tener descripción.
+  /// Devuelve el texto sin espacios sobrantes, o `null` si quedó vacío.
+  String? _validarDescripcion(String? descripcion) {
+    final limpia = descripcion?.trim() ?? '';
+    if (limpia.isEmpty) return null;
+    if (limpia.length > Entrega.maxDescripcion) {
+      throw const ReglaDeNegocioException(
+        'La descripción no puede superar los ${Entrega.maxDescripcion} '
+        'caracteres.',
+      );
+    }
+    return limpia;
   }
 
   /// R1: la fecha límite debe ser estrictamente posterior a "ahora".

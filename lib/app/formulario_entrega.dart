@@ -27,6 +27,8 @@ class FormularioEntrega extends StatefulWidget {
 
 class _EstadoFormularioEntrega extends State<FormularioEntrega> {
   late final TextEditingController _titulo;
+  late final TextEditingController _descripcion;
+  late Importancia _importancia;
   String? _materiaId;
   DateTime? _fecha;
   bool _fechaCambiada = false;
@@ -39,6 +41,9 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
   void initState() {
     super.initState();
     _titulo = TextEditingController(text: widget.entrega?.titulo ?? '');
+    _descripcion =
+        TextEditingController(text: widget.entrega?.descripcion ?? '');
+    _importancia = widget.entrega?.importancia ?? Importancia.media;
     _materiaId = widget.entrega?.materiaId;
     _fecha = widget.entrega?.fechaLimite;
   }
@@ -46,6 +51,7 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
   @override
   void dispose() {
     _titulo.dispose();
+    _descripcion.dispose();
     super.dispose();
   }
 
@@ -110,6 +116,25 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 20),
+                    _Etiqueta('Importancia'),
+                    const SizedBox(height: 8),
+                    _selectorImportancia(context),
+                    const SizedBox(height: 20),
+                    _Etiqueta('Descripción (opcional)'),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _descripcion,
+                      minLines: 3,
+                      maxLines: 6,
+                      maxLength: Entrega.maxDescripcion,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: _decoracion(
+                        context,
+                        'Detalles, enlaces o apuntes de la entrega',
+                      ),
+                      onChanged: (_) => _limpiarError(),
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 16),
@@ -199,6 +224,38 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
     );
   }
 
+  Widget _selectorImportancia(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final nivel in Importancia.values)
+          ChoiceChip(
+            label: Text(nivel.etiqueta),
+            selected: _importancia == nivel,
+            showCheckmark: false,
+            backgroundColor: Colors.transparent,
+            selectedColor: esquema.primary.withValues(alpha: 0.16),
+            side: BorderSide(
+              color: _importancia == nivel
+                  ? esquema.primary
+                  : esquema.outlineVariant,
+            ),
+            labelStyle: TextStyle(
+              color: _importancia == nivel
+                  ? esquema.primary
+                  : esquema.onSurface,
+            ),
+            onSelected: (_) => setState(() {
+              _importancia = nivel;
+              _error = null;
+            }),
+          ),
+      ],
+    );
+  }
+
   InputDecoration _decoracion(BuildContext context, String pista) {
     final esquema = Theme.of(context).colorScheme;
     final borde = OutlineInputBorder(
@@ -282,11 +339,16 @@ class _EstadoFormularioEntrega extends State<FormularioEntrega> {
             // Solo se envía la fecha si la persona la cambió: una entrega
             // vencida puede editar su título sin que la regla R1 la rechace.
             fechaLimite: _fechaCambiada ? _fecha : null,
+            // El texto en blanco borra la descripción.
+            descripcion: _descripcion.text,
+            importancia: _importancia,
           )
         : await widget.controlador.registrarEntrega(
             materiaId: _materiaId!,
             titulo: _titulo.text,
             fechaLimite: _fecha!,
+            descripcion: _descripcion.text,
+            importancia: _importancia,
           );
     if (!mounted) return;
     if (error == null) {

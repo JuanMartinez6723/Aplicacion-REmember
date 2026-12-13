@@ -57,12 +57,16 @@ class ControladorEntregas extends ChangeNotifier {
     required String materiaId,
     required String titulo,
     required DateTime fechaLimite,
+    String? descripcion,
+    Importancia importancia = Importancia.media,
   }) {
     return _intentar(() async {
       await _servicio.registrarEntrega(
         materiaId: materiaId,
         titulo: titulo,
         fechaLimite: fechaLimite,
+        descripcion: descripcion,
+        importancia: importancia,
       );
     });
   }
@@ -71,12 +75,16 @@ class ControladorEntregas extends ChangeNotifier {
     String id, {
     String? titulo,
     DateTime? fechaLimite,
+    String? descripcion,
+    Importancia? importancia,
   }) {
     return _intentar(() async {
       await _servicio.editarEntrega(
         id,
         titulo: titulo,
         fechaLimite: fechaLimite,
+        descripcion: descripcion,
+        importancia: importancia,
       );
     });
   }

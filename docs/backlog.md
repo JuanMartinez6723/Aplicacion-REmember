@@ -17,7 +17,7 @@ Las ideas nuevas se agregan en la sección "Por analizar" y se priorizan despué
 |---|---|---|
 | Búsqueda por nombre | Solo interfaz y controlador. | Bajo |
 | Filtros por materia y por fecha | Solo interfaz y controlador. | Bajo |
-| Nivel de importancia por entrega | Columna nueva en `entregas`, campo en el modelo y el formulario, criterio de orden, filtro por nivel y pruebas. Es el cambio más grande del grupo. | Alto |
+| Filtro por nivel de importancia | El nivel ya se guarda y se muestra (decisión D9); falta el filtro en la barra lateral. | Bajo |
 | Guardar la preferencia de tema (oscuro o claro) | Almacenamiento local en el dispositivo. | Bajo |
 | Tipografía Nunito incluida como recurso del proyecto | Archivo de fuente en `pubspec.yaml`; hoy se usa la fuente del sistema como alternativa. | Bajo |
 

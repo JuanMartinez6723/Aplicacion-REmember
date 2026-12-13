@@ -122,6 +122,15 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
 - **Costo / limitación:** los registros quedan en la consola del navegador (no hay un sistema
   central) y un identificador solo se entiende consultando la base de datos.
 
+### D9. Segunda fase: descripción, importancia y fecha de completado
+
+- **Qué se decidió:** cada entrega puede llevar una descripción opcional (hasta 500 caracteres), un nivel de importancia (`baja`, `media`, `alta`; por defecto `media`) y, una vez completada, el momento en que se completó (`completada_en`).
+- **Por qué `completada_en`:** la vista "Completadas" de la segunda fase mostrará lo hecho en los últimos 7 días; sin saber cuándo se completó cada entrega no se puede calcular. El momento sale del reloj inyectable (D2), así que se prueba sin esperar una semana.
+- **Migración compatible:** las columnas nuevas tienen valor por defecto o aceptan vacío, y `supabase/schema.sql` sigue siendo idempotente. La versión anterior de la aplicación funciona con la misma base mientras se despliega la nueva. Las entregas que ya estaban completadas reciben como fecha de completado el momento de la migración.
+- **Doble defensa:** el límite de 500 caracteres y los tres niveles de importancia se validan en el servicio y también con restricciones `check` en la base de datos (igual que R2).
+- **Privacidad en los registros:** la descripción, igual que el título, nunca se escribe en los registros (D8); hay una prueba que lo comprueba.
+- **Orden de la lista:** sigue siendo por fecha límite. La importancia se muestra como etiqueta y se usará para filtrar.
+
 ## Riesgos
 
 | # | Riesgo | Tipo | Atención |

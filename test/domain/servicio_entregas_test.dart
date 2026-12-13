@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:recordatorios_entregas/data/repositorio_en_memoria.dart';
 import 'package:recordatorios_entregas/domain/errores.dart';
+import 'package:recordatorios_entregas/domain/modelos.dart';
 import 'package:recordatorios_entregas/domain/reloj.dart';
 import 'package:recordatorios_entregas/domain/servicio_entregas.dart';
 
@@ -448,6 +449,125 @@ void main() {
       );
 
       expect(servicio.etiquetaPlazo(entrega), 'Vence hoy');
+    });
+  });
+
+  group('Descripción, importancia y fecha de completado', () {
+    Future<Entrega> crear({String? descripcion, Importancia? importancia}) {
+      return servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+        descripcion: descripcion,
+        importancia: importancia ?? Importancia.media,
+      );
+    }
+
+    test('por defecto no tiene descripción y su importancia es media',
+        () async {
+      final entrega = await crear();
+      expect(entrega.descripcion, isNull);
+      expect(entrega.importancia, Importancia.media);
+      expect(entrega.completadaEn, isNull);
+    });
+
+    test('guarda la importancia elegida y la descripción sin espacios sobrantes',
+        () async {
+      final entrega = await crear(
+        descripcion: '  Leer el capítulo 3  ',
+        importancia: Importancia.alta,
+      );
+      expect(entrega.descripcion, 'Leer el capítulo 3');
+      expect(entrega.importancia, Importancia.alta);
+    });
+
+    test('una descripción en blanco se guarda como si no hubiera', () async {
+      final entrega = await crear(descripcion: '   ');
+      expect(entrega.descripcion, isNull);
+    });
+
+    test('acepta 500 caracteres y rechaza 501', () async {
+      final limite = 'a' * Entrega.maxDescripcion;
+      final entrega = await crear(descripcion: limite);
+      expect(entrega.descripcion, limite);
+
+      await expectLater(
+        servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: 'Taller 2',
+          fechaLimite: DateTime(2026, 12, 8),
+          descripcion: '${limite}a',
+        ),
+        rechazoCon('descripción'),
+      );
+    });
+
+    test('editar cambia la importancia y la descripción', () async {
+      final entrega = await crear(descripcion: 'Texto inicial');
+      final editada = await servicio.editarEntrega(
+        entrega.id,
+        descripcion: 'Texto nuevo',
+        importancia: Importancia.baja,
+      );
+      expect(editada.descripcion, 'Texto nuevo');
+      expect(editada.importancia, Importancia.baja);
+    });
+
+    test('editar solo el título conserva descripción e importancia', () async {
+      final entrega = await crear(
+        descripcion: 'Texto inicial',
+        importancia: Importancia.alta,
+      );
+      final editada =
+          await servicio.editarEntrega(entrega.id, titulo: 'Taller 1 bis');
+      expect(editada.descripcion, 'Texto inicial');
+      expect(editada.importancia, Importancia.alta);
+    });
+
+    test('editar con la descripción en blanco la borra', () async {
+      final entrega = await crear(descripcion: 'Texto inicial');
+      final editada =
+          await servicio.editarEntrega(entrega.id, descripcion: '   ');
+      expect(editada.descripcion, isNull);
+    });
+
+    test('editar con una descripción demasiado larga se rechaza', () async {
+      final entrega = await crear();
+      await expectLater(
+        servicio.editarEntrega(
+          entrega.id,
+          descripcion: 'a' * (Entrega.maxDescripcion + 1),
+        ),
+        rechazoCon('descripción'),
+      );
+    });
+
+    test('completar guarda el momento exacto en que se completó', () async {
+      final entrega = await crear();
+      reloj.avanzarA(DateTime(2026, 12, 7, 9, 30));
+      final completada = await servicio.completarEntrega(entrega.id);
+      expect(completada.completadaEn, DateTime(2026, 12, 7, 9, 30));
+    });
+
+    test('completar conserva la descripción y la importancia', () async {
+      final entrega = await crear(
+        descripcion: 'Texto inicial',
+        importancia: Importancia.alta,
+      );
+      final completada = await servicio.completarEntrega(entrega.id);
+      expect(completada.descripcion, 'Texto inicial');
+      expect(completada.importancia, Importancia.alta);
+    });
+  });
+
+  group('Importancia', () {
+    test('se convierte desde el texto guardado y usa media si no lo entiende',
+        () {
+      expect(Importancia.desde('baja'), Importancia.baja);
+      expect(Importancia.desde('media'), Importancia.media);
+      expect(Importancia.desde('alta'), Importancia.alta);
+      expect(Importancia.desde('urgente'), Importancia.media);
+      expect(Importancia.desde(null), Importancia.media);
     });
   });
 }

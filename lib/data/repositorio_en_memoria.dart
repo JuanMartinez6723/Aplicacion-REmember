@@ -44,12 +44,16 @@ class RepositorioEnMemoria implements RepositorioEntregas {
     required String materiaId,
     required String titulo,
     required DateTime fechaLimite,
+    String? descripcion,
+    Importancia importancia = Importancia.media,
   }) async {
     final entrega = Entrega(
       id: _nuevoId(),
       materiaId: materiaId,
       titulo: titulo,
       fechaLimite: fechaLimite,
+      descripcion: descripcion,
+      importancia: importancia,
     );
     _entregas.add(entrega);
     return entrega;

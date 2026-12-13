@@ -118,7 +118,7 @@ void main() {
     );
   });
 
-  test('los registros nunca contienen títulos ni nombres de materias', () async {
+  test('los registros nunca contienen títulos, descripciones ni nombres de materias', () async {
     final materia = await servicio.registrarMateria(materiaPrivada);
     final entrega = await servicio.registrarEntrega(
       materiaId: materia.id,
@@ -140,7 +140,11 @@ void main() {
           fechaLimite: DateTime(2026, 12, 8, 10, 0),
         )
         .then((_) {}, onError: (_) {});
-    await servicio.editarEntrega(entrega.id, titulo: 'Titulo nuevo privado');
+    await servicio.editarEntrega(
+      entrega.id,
+      titulo: 'Titulo nuevo privado',
+      descripcion: 'Descripcion privada',
+    );
     await servicio.completarEntrega(entrega.id);
     await servicio.completarEntrega(entrega.id).then((_) {}, onError: (_) {});
 
@@ -150,5 +154,6 @@ void main() {
     expect(todo, isNot(contains(materiaPrivada)));
     expect(todo, isNot(contains('Otra entrega')));
     expect(todo, isNot(contains('Titulo nuevo privado')));
+    expect(todo, isNot(contains('Descripcion privada')));
   });
 }

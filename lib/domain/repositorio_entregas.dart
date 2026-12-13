@@ -17,6 +17,8 @@ abstract class RepositorioEntregas {
     required String materiaId,
     required String titulo,
     required DateTime fechaLimite,
+    String? descripcion,
+    Importancia importancia = Importancia.media,
   });
 
   Future<Entrega> actualizarEntrega(Entrega entrega);
