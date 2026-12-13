@@ -52,8 +52,9 @@ void main() {
 
       test('recorrido completo: guarda, consulta, edita y completa', () async {
         final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final materia =
-            await servicio.registrarMateria('Prueba integración $sufijo');
+        final materia = await servicio.registrarMateria(
+          'Prueba integración $sufijo',
+        );
         materiasCreadas.add(materia.id);
 
         final entrega = await servicio.registrarEntrega(
@@ -77,133 +78,202 @@ void main() {
         expect(despues.map((e) => e.id), isNot(contains(entrega.id)));
       });
 
-      test('los datos siguen ahí con una conexión nueva (persistencia)',
-          () async {
-        final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final materia =
-            await servicio.registrarMateria('Prueba persistencia $sufijo');
-        materiasCreadas.add(materia.id);
-        final entrega = await servicio.registrarEntrega(
-          materiaId: materia.id,
-          titulo: 'Entrega $sufijo',
-          fechaLimite: DateTime(2026, 12, 9, 10, 0),
-        );
-
-        // Un cliente nuevo equivale a cerrar y volver a abrir la aplicación.
-        final otroCliente = SupabaseClient(
-          ConfiguracionSupabase.url,
-          ConfiguracionSupabase.clave,
-        );
-        final otroServicio =
-            ServicioEntregas(RepositorioSupabase(otroCliente), reloj);
-
-        final pendientes = await otroServicio.pendientes();
-        expect(pendientes.map((e) => e.id), contains(entrega.id));
-
-        // Se conservan también los demás datos, no solo el identificador.
-        final guardada = pendientes.firstWhere((e) => e.id == entrega.id);
-        expect(guardada.titulo, 'Entrega $sufijo');
-        expect(guardada.materiaId, materia.id);
-        expect(guardada.fechaLimite, DateTime(2026, 12, 9, 10, 0));
-        expect(guardada.completada, isFalse);
-
-        // El estado "completada" también persiste con otra conexión nueva.
-        await otroServicio.completarEntrega(entrega.id);
-        final tercerCliente = SupabaseClient(
-          ConfiguracionSupabase.url,
-          ConfiguracionSupabase.clave,
-        );
-        final releida =
-            await RepositorioSupabase(tercerCliente).buscarEntrega(entrega.id);
-        expect(releida?.completada, isTrue);
-        expect(releida?.titulo, 'Entrega $sufijo');
-        expect(releida?.fechaLimite, DateTime(2026, 12, 9, 10, 0));
-      });
-
-      test('guarda y recupera descripción, importancia y fecha de completado',
-          () async {
-        final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final materia =
-            await servicio.registrarMateria('Prueba modelo $sufijo');
-        materiasCreadas.add(materia.id);
-
-        final sinDatos = await servicio.registrarEntrega(
-          materiaId: materia.id,
-          titulo: 'Sin extras $sufijo',
-          fechaLimite: DateTime(2026, 12, 9, 10, 0),
-        );
-        expect(sinDatos.descripcion, isNull);
-        expect(sinDatos.importancia, Importancia.media);
-        expect(sinDatos.completadaEn, isNull);
-
-        final entrega = await servicio.registrarEntrega(
-          materiaId: materia.id,
-          titulo: 'Con extras $sufijo',
-          fechaLimite: DateTime(2026, 12, 9, 10, 0),
-          descripcion: 'Leer el capítulo 3',
-          importancia: Importancia.alta,
-        );
-        expect(entrega.descripcion, 'Leer el capítulo 3');
-        expect(entrega.importancia, Importancia.alta);
-
-        reloj.avanzarA(DateTime(2026, 12, 7, 9, 30));
-        await servicio.completarEntrega(entrega.id);
-
-        final otroCliente = SupabaseClient(
-          ConfiguracionSupabase.url,
-          ConfiguracionSupabase.clave,
-        );
-        final releida =
-            await RepositorioSupabase(otroCliente).buscarEntrega(entrega.id);
-        expect(releida?.descripcion, 'Leer el capítulo 3');
-        expect(releida?.importancia, Importancia.alta);
-        expect(releida?.completadaEn, DateTime(2026, 12, 7, 9, 30));
-      });
-
-      test('la base de datos rechaza una descripción de más de 500 caracteres',
-          () async {
-        final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final repositorio = RepositorioSupabase(cliente);
-        final materia =
-            await repositorio.crearMateria('Prueba límite $sufijo');
-        materiasCreadas.add(materia.id);
-
-        await expectLater(
-          repositorio.crearEntrega(
+      test(
+        'guarda horario, horas estimadas, nivel y bloques; aplica R6',
+        () async {
+          final sufijo = DateTime.now().microsecondsSinceEpoch;
+          final materia = await servicio.registrarMateria(
+            'Horario integración $sufijo',
+          );
+          materiasCreadas.add(materia.id);
+          // Lunes de 8:00 a 10:00.
+          final clase = await servicio.registrarHorario(
             materiaId: materia.id,
-            titulo: 'Descripción larga',
-            fechaLimite: DateTime(2026, 12, 9),
-            descripcion: 'a' * (Entrega.maxDescripcion + 1),
-          ),
-          throwsA(isA<ServicioNoDisponibleException>()),
-        );
-      });
+            diaSemana: DateTime.monday,
+            inicioMin: 8 * 60,
+            finMin: 10 * 60,
+          );
+          final entrega = await servicio.registrarEntrega(
+            materiaId: materia.id,
+            titulo: 'Proyecto $sufijo',
+            fechaLimite: DateTime(2026, 12, 10, 12),
+            horasEstimadas: 4,
+            nivelRecordatorio: NivelRecordatorio.intensivo,
+          );
+          expect(entrega.horasEstimadas, 4);
+          expect(entrega.nivelRecordatorio, NivelRecordatorio.intensivo);
 
-      test('eliminar una entrega pendiente la borra de la base de datos',
-          () async {
-        final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final materia =
-            await servicio.registrarMateria('Prueba eliminar $sufijo');
-        materiasCreadas.add(materia.id);
-        final entrega = await servicio.registrarEntrega(
-          materiaId: materia.id,
-          titulo: 'Para eliminar $sufijo',
-          fechaLimite: DateTime(2026, 12, 9, 10, 0),
-        );
+          await expectLater(
+            servicio.registrarBloque(
+              entregaId: entrega.id,
+              inicio: DateTime(2026, 12, 7, 9),
+              fin: DateTime(2026, 12, 7, 11),
+            ),
+            throwsA(
+              isA<ReglaDeNegocioException>().having(
+                (e) => e.mensaje,
+                'mensaje',
+                'Este bloque se cruza con tu clase de 8:00 a 10:00',
+              ),
+            ),
+          );
+          final bloque = await servicio.registrarBloque(
+            entregaId: entrega.id,
+            inicio: DateTime(2026, 12, 7, 10),
+            fin: DateTime(2026, 12, 7, 11),
+          );
+          expect(bloque.inicio, DateTime(2026, 12, 7, 10));
 
-        await servicio.eliminarEntrega(entrega.id);
+          final horarios = await servicio.listarHorarios();
+          expect(horarios.map((h) => h.id), contains(clase.id));
+          final bloques = await servicio.listarBloques();
+          expect(bloques.map((b) => b.id), contains(bloque.id));
 
-        final otroCliente = SupabaseClient(
-          ConfiguracionSupabase.url,
-          ConfiguracionSupabase.clave,
-        );
-        final releida =
-            await RepositorioSupabase(otroCliente).buscarEntrega(entrega.id);
-        expect(releida, isNull);
-      });
+          await servicio.eliminarBloque(bloque.id);
+          await servicio.eliminarHorario(clase.id);
+        },
+      );
 
-      test('R4: el servicio rechaza eliminar una entrega completada',
-          () async {
+      test(
+        'los datos siguen ahí con una conexión nueva (persistencia)',
+        () async {
+          final sufijo = DateTime.now().microsecondsSinceEpoch;
+          final materia = await servicio.registrarMateria(
+            'Prueba persistencia $sufijo',
+          );
+          materiasCreadas.add(materia.id);
+          final entrega = await servicio.registrarEntrega(
+            materiaId: materia.id,
+            titulo: 'Entrega $sufijo',
+            fechaLimite: DateTime(2026, 12, 9, 10, 0),
+          );
+
+          // Un cliente nuevo equivale a cerrar y volver a abrir la aplicación.
+          final otroCliente = SupabaseClient(
+            ConfiguracionSupabase.url,
+            ConfiguracionSupabase.clave,
+          );
+          final otroServicio = ServicioEntregas(
+            RepositorioSupabase(otroCliente),
+            reloj,
+          );
+
+          final pendientes = await otroServicio.pendientes();
+          expect(pendientes.map((e) => e.id), contains(entrega.id));
+
+          // Se conservan también los demás datos, no solo el identificador.
+          final guardada = pendientes.firstWhere((e) => e.id == entrega.id);
+          expect(guardada.titulo, 'Entrega $sufijo');
+          expect(guardada.materiaId, materia.id);
+          expect(guardada.fechaLimite, DateTime(2026, 12, 9, 10, 0));
+          expect(guardada.completada, isFalse);
+
+          // El estado "completada" también persiste con otra conexión nueva.
+          await otroServicio.completarEntrega(entrega.id);
+          final tercerCliente = SupabaseClient(
+            ConfiguracionSupabase.url,
+            ConfiguracionSupabase.clave,
+          );
+          final releida = await RepositorioSupabase(tercerCliente)
+              .buscarEntrega(entrega.id);
+          expect(releida?.completada, isTrue);
+          expect(releida?.titulo, 'Entrega $sufijo');
+          expect(releida?.fechaLimite, DateTime(2026, 12, 9, 10, 0));
+        },
+      );
+
+      test(
+        'guarda y recupera descripción, importancia y fecha de completado',
+        () async {
+          final sufijo = DateTime.now().microsecondsSinceEpoch;
+          final materia = await servicio.registrarMateria(
+            'Prueba modelo $sufijo',
+          );
+          materiasCreadas.add(materia.id);
+
+          final sinDatos = await servicio.registrarEntrega(
+            materiaId: materia.id,
+            titulo: 'Sin extras $sufijo',
+            fechaLimite: DateTime(2026, 12, 9, 10, 0),
+          );
+          expect(sinDatos.descripcion, isNull);
+          expect(sinDatos.importancia, Importancia.media);
+          expect(sinDatos.completadaEn, isNull);
+
+          final entrega = await servicio.registrarEntrega(
+            materiaId: materia.id,
+            titulo: 'Con extras $sufijo',
+            fechaLimite: DateTime(2026, 12, 9, 10, 0),
+            descripcion: 'Leer el capítulo 3',
+            importancia: Importancia.alta,
+          );
+          expect(entrega.descripcion, 'Leer el capítulo 3');
+          expect(entrega.importancia, Importancia.alta);
+
+          reloj.avanzarA(DateTime(2026, 12, 7, 9, 30));
+          await servicio.completarEntrega(entrega.id);
+
+          final otroCliente = SupabaseClient(
+            ConfiguracionSupabase.url,
+            ConfiguracionSupabase.clave,
+          );
+          final releida = await RepositorioSupabase(otroCliente)
+              .buscarEntrega(entrega.id);
+          expect(releida?.descripcion, 'Leer el capítulo 3');
+          expect(releida?.importancia, Importancia.alta);
+          expect(releida?.completadaEn, DateTime(2026, 12, 7, 9, 30));
+        },
+      );
+
+      test(
+        'la base de datos rechaza una descripción de más de 500 caracteres',
+        () async {
+          final sufijo = DateTime.now().microsecondsSinceEpoch;
+          final repositorio = RepositorioSupabase(cliente);
+          final materia = await repositorio.crearMateria(
+            'Prueba límite $sufijo',
+          );
+          materiasCreadas.add(materia.id);
+
+          await expectLater(
+            repositorio.crearEntrega(
+              materiaId: materia.id,
+              titulo: 'Descripción larga',
+              fechaLimite: DateTime(2026, 12, 9),
+              descripcion: 'a' * (Entrega.maxDescripcion + 1),
+            ),
+            throwsA(isA<ServicioNoDisponibleException>()),
+          );
+        },
+      );
+
+      test(
+        'eliminar una entrega pendiente la borra de la base de datos',
+        () async {
+          final sufijo = DateTime.now().microsecondsSinceEpoch;
+          final materia = await servicio.registrarMateria(
+            'Prueba eliminar $sufijo',
+          );
+          materiasCreadas.add(materia.id);
+          final entrega = await servicio.registrarEntrega(
+            materiaId: materia.id,
+            titulo: 'Para eliminar $sufijo',
+            fechaLimite: DateTime(2026, 12, 9, 10, 0),
+          );
+
+          await servicio.eliminarEntrega(entrega.id);
+
+          final otroCliente = SupabaseClient(
+            ConfiguracionSupabase.url,
+            ConfiguracionSupabase.clave,
+          );
+          final releida = await RepositorioSupabase(otroCliente)
+              .buscarEntrega(entrega.id);
+          expect(releida, isNull);
+        },
+      );
+
+      test('R4: el servicio rechaza eliminar una entrega completada', () async {
         final sufijo = DateTime.now().microsecondsSinceEpoch;
         final materia = await servicio.registrarMateria('Prueba R4 $sufijo');
         materiasCreadas.add(materia.id);
@@ -224,12 +294,12 @@ void main() {
         );
       });
 
-      test(
-          'R4 también la protege la base de datos si se salta el servicio: '
+      test('R4 también la protege la base de datos si se salta el servicio: '
           'una entrega completada no se borra', () async {
         final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final materia =
-            await servicio.registrarMateria('Prueba R4 base $sufijo');
+        final materia = await servicio.registrarMateria(
+          'Prueba R4 base $sufijo',
+        );
         materiasCreadas.add(materia.id);
         final entrega = await servicio.registrarEntrega(
           materiaId: materia.id,
@@ -269,50 +339,55 @@ void main() {
       });
 
       test(
-          'actualizar una entrega que ya no existe no se reporta como servicio '
-          'caído', () async {
-        final repositorio = RepositorioSupabase(cliente);
-        final inexistente = Entrega(
-          id: '00000000-0000-4000-8000-000000000000',
-          materiaId: '00000000-0000-4000-8000-000000000001',
-          titulo: 'Entrega fantasma',
-          fechaLimite: DateTime(2026, 12, 9, 10, 0),
-        );
+        'actualizar una entrega que ya no existe no se reporta como servicio '
+        'caído',
+        () async {
+          final repositorio = RepositorioSupabase(cliente);
+          final inexistente = Entrega(
+            id: '00000000-0000-4000-8000-000000000000',
+            materiaId: '00000000-0000-4000-8000-000000000001',
+            titulo: 'Entrega fantasma',
+            fechaLimite: DateTime(2026, 12, 9, 10, 0),
+          );
 
-        await expectLater(
-          repositorio.actualizarEntrega(inexistente),
-          throwsA(
-            isA<ReglaDeNegocioException>().having(
-              (e) => e.mensaje,
-              'mensaje',
-              'La entrega indicada no existe.',
+          await expectLater(
+            repositorio.actualizarEntrega(inexistente),
+            throwsA(
+              isA<ReglaDeNegocioException>().having(
+                (e) => e.mensaje,
+                'mensaje',
+                'La entrega indicada no existe.',
+              ),
             ),
-          ),
-        );
-      });
+          );
+        },
+      );
 
-      test('R2 también la protege la base de datos si se salta el servicio',
-          () async {
-        final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final repositorio = RepositorioSupabase(cliente);
-        final materia =
-            await repositorio.crearMateria('Prueba duplicado $sufijo');
-        materiasCreadas.add(materia.id);
-        await repositorio.crearEntrega(
-          materiaId: materia.id,
-          titulo: 'Taller 1',
-          fechaLimite: DateTime(2026, 12, 8),
-        );
-
-        await expectLater(
-          repositorio.crearEntrega(
+      test(
+        'R2 también la protege la base de datos si se salta el servicio',
+        () async {
+          final sufijo = DateTime.now().microsecondsSinceEpoch;
+          final repositorio = RepositorioSupabase(cliente);
+          final materia = await repositorio.crearMateria(
+            'Prueba duplicado $sufijo',
+          );
+          materiasCreadas.add(materia.id);
+          await repositorio.crearEntrega(
             materiaId: materia.id,
-            titulo: ' TALLER 1 ',
-            fechaLimite: DateTime(2026, 12, 9),
-          ),
-          throwsA(isA<ReglaDeNegocioException>()),
-        );
-      });
+            titulo: 'Taller 1',
+            fechaLimite: DateTime(2026, 12, 8),
+          );
+
+          await expectLater(
+            repositorio.crearEntrega(
+              materiaId: materia.id,
+              titulo: ' TALLER 1 ',
+              fechaLimite: DateTime(2026, 12, 9),
+            ),
+            throwsA(isA<ReglaDeNegocioException>()),
+          );
+        },
+      );
 
       test('renombra una materia y rechaza un nombre repetido', () async {
         final sufijo = DateTime.now().microsecondsSinceEpoch;
@@ -332,33 +407,35 @@ void main() {
         );
       });
 
-      test('R5: el servicio rechaza eliminar una materia con pendientes',
-          () async {
-        final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final materia = await servicio.registrarMateria('Prueba R5 $sufijo');
-        materiasCreadas.add(materia.id);
-        await servicio.registrarEntrega(
-          materiaId: materia.id,
-          titulo: 'Taller',
-          fechaLimite: DateTime(2026, 12, 8),
-        );
-
-        await expectLater(
-          servicio.eliminarMateria(materia.id),
-          throwsA(isA<ReglaDeNegocioException>()),
-        );
-        expect(
-          (await servicio.listarMaterias()).map((m) => m.id),
-          contains(materia.id),
-        );
-      });
-
       test(
-          'R5 también la protege la base de datos si se salta el servicio, y '
+        'R5: el servicio rechaza eliminar una materia con pendientes',
+        () async {
+          final sufijo = DateTime.now().microsecondsSinceEpoch;
+          final materia = await servicio.registrarMateria('Prueba R5 $sufijo');
+          materiasCreadas.add(materia.id);
+          await servicio.registrarEntrega(
+            materiaId: materia.id,
+            titulo: 'Taller',
+            fechaLimite: DateTime(2026, 12, 8),
+          );
+
+          await expectLater(
+            servicio.eliminarMateria(materia.id),
+            throwsA(isA<ReglaDeNegocioException>()),
+          );
+          expect(
+            (await servicio.listarMaterias()).map((m) => m.id),
+            contains(materia.id),
+          );
+        },
+      );
+
+      test('R5 también la protege la base de datos si se salta el servicio, y '
           'una materia sin pendientes se elimina con su historial', () async {
         final sufijo = DateTime.now().microsecondsSinceEpoch;
-        final materia =
-            await servicio.registrarMateria('Prueba R5 base $sufijo');
+        final materia = await servicio.registrarMateria(
+          'Prueba R5 base $sufijo',
+        );
         materiasCreadas.add(materia.id);
         final entrega = await servicio.registrarEntrega(
           materiaId: materia.id,

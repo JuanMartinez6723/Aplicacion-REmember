@@ -66,10 +66,14 @@ void main() {
     expect(find.text('No hay entregas este día'), findsOneWidget);
   });
 
-  testWidgets('los días con entregas llevan marca y al tocarlos se listan',
-      (tester) async {
-    await registrar('Taller A', DateTime(2026, 12, 8, 10, 0),
-        importancia: Importancia.alta);
+  testWidgets('los días con entregas llevan marca y al tocarlos se listan', (
+    tester,
+  ) async {
+    await registrar(
+      'Taller A',
+      DateTime(2026, 12, 8, 10, 0),
+      importancia: Importancia.alta,
+    );
     await registrar('Taller B', DateTime(2026, 12, 8, 23, 59));
     await registrar('Quiz', DateTime(2026, 12, 20, 9, 0));
     await mostrar(tester);
@@ -117,8 +121,9 @@ void main() {
     expect(abiertas.map((e) => e.titulo), ['Taller A']);
   });
 
-  testWidgets('cambia de mes con las flechas, cruza el año y vuelve con Hoy',
-      (tester) async {
+  testWidgets('cambia de mes con las flechas, cruza el año y vuelve con Hoy', (
+    tester,
+  ) async {
     await mostrar(tester);
 
     await tester.tap(find.byTooltip('Mes siguiente'));
@@ -162,8 +167,9 @@ void main() {
     expect(find.text('Vencida'), findsOneWidget);
   });
 
-  testWidgets('la búsqueda de la barra también filtra el calendario',
-      (tester) async {
+  testWidgets('la búsqueda de la barra también filtra el calendario', (
+    tester,
+  ) async {
     await registrar('Taller de cálculo', DateTime(2026, 12, 8, 10, 0));
     await registrar('Quiz de física', DateTime(2026, 12, 9, 10, 0));
     await mostrar(tester);

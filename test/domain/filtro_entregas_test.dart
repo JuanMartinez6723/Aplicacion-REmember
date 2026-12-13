@@ -101,14 +101,17 @@ void main() {
       expect(_ids(filtro.aplicar(lista, ahora)), ['hoy']);
     });
 
-    test('próximos 7 días: incluye exactamente 7 días y excluye un minuto más',
-        () {
-      const filtro = FiltroEntregas(periodo: PeriodoFiltro.proximos7);
-      expect(
-        _ids(filtro.aplicar(lista, ahora)),
-        ['hoy', 'manana', 'en-7-dias'],
-      );
-    });
+    test(
+      'próximos 7 días: incluye exactamente 7 días y excluye un minuto más',
+      () {
+        const filtro = FiltroEntregas(periodo: PeriodoFiltro.proximos7);
+        expect(_ids(filtro.aplicar(lista, ahora)), [
+          'hoy',
+          'manana',
+          'en-7-dias',
+        ]);
+      },
+    );
 
     test('vencidas: incluye la que vence exactamente ahora', () {
       const filtro = FiltroEntregas(periodo: PeriodoFiltro.vencidas);

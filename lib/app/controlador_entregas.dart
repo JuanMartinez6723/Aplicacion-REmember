@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../domain/errores.dart';
 import '../domain/filtro_entregas.dart';
 import '../domain/modelos.dart';
+import '../domain/recordatorios.dart';
 import '../domain/servicio_entregas.dart';
 
 /// Estado de la interfaz: materias, entregas pendientes y acciones.
@@ -20,6 +21,8 @@ class ControladorEntregas extends ChangeNotifier {
   List<Materia> _materias = const [];
   List<Entrega> _pendientes = const [];
   List<Entrega> _completadas = const [];
+  List<HorarioClase> _horarios = const [];
+  List<BloqueEstudio> _bloques = const [];
   FiltroEntregas _filtro = FiltroEntregas.ninguno;
   bool _cargando = false;
   String? _errorDeCarga;
@@ -34,6 +37,18 @@ class ControladorEntregas extends ChangeNotifier {
   /// Completadas en los últimos 7 días, sin filtrar, de la más reciente a la
   /// más antigua.
   List<Entrega> get completadas => _completadas;
+
+  List<HorarioClase> get horarios => _horarios;
+
+  /// Bloques de estudio guardados, del más próximo al más lejano.
+  List<BloqueEstudio> get bloques => _bloques;
+
+  List<BloqueEstudio> bloquesDe(String entregaId) =>
+      _bloques.where((b) => b.entregaId == entregaId).toList();
+
+  /// Entregas pendientes que ya tienen un aviso vigente según su nivel de
+  /// recordatorio, la más cercana primero.
+  List<Entrega> get avisos => entregasConAviso(_pendientes, ahora);
 
   FiltroEntregas get filtro => _filtro;
 
@@ -119,6 +134,8 @@ class ControladorEntregas extends ChangeNotifier {
     required DateTime fechaLimite,
     String? descripcion,
     Importancia importancia = Importancia.media,
+    int? horasEstimadas,
+    NivelRecordatorio nivelRecordatorio = NivelRecordatorio.normal,
   }) {
     return _intentar(() async {
       await _servicio.registrarEntrega(
@@ -127,6 +144,8 @@ class ControladorEntregas extends ChangeNotifier {
         fechaLimite: fechaLimite,
         descripcion: descripcion,
         importancia: importancia,
+        horasEstimadas: horasEstimadas,
+        nivelRecordatorio: nivelRecordatorio,
       );
     });
   }
@@ -137,6 +156,9 @@ class ControladorEntregas extends ChangeNotifier {
     DateTime? fechaLimite,
     String? descripcion,
     Importancia? importancia,
+    int? horasEstimadas,
+    bool cambiarHorasEstimadas = false,
+    NivelRecordatorio? nivelRecordatorio,
   }) {
     return _intentar(() async {
       await _servicio.editarEntrega(
@@ -145,6 +167,9 @@ class ControladorEntregas extends ChangeNotifier {
         fechaLimite: fechaLimite,
         descripcion: descripcion,
         importancia: importancia,
+        horasEstimadas: horasEstimadas,
+        cambiarHorasEstimadas: cambiarHorasEstimadas,
+        nivelRecordatorio: nivelRecordatorio,
       );
     });
   }
@@ -173,6 +198,75 @@ class ControladorEntregas extends ChangeNotifier {
     }
   }
 
+  // ------------------------------------------------- horario y bloques
+
+  Future<String?> registrarHorario({
+    required String materiaId,
+    required int diaSemana,
+    required int inicioMin,
+    required int finMin,
+  }) {
+    return _intentar(() async {
+      await _servicio.registrarHorario(
+        materiaId: materiaId,
+        diaSemana: diaSemana,
+        inicioMin: inicioMin,
+        finMin: finMin,
+      );
+    });
+  }
+
+  Future<String?> eliminarHorario(String id) {
+    return _intentar(() => _servicio.eliminarHorario(id));
+  }
+
+  Future<String?> registrarBloque({
+    required String entregaId,
+    required DateTime inicio,
+    required DateTime fin,
+  }) {
+    return _intentar(() async {
+      await _servicio.registrarBloque(
+        entregaId: entregaId,
+        inicio: inicio,
+        fin: fin,
+      );
+    });
+  }
+
+  Future<String?> eliminarBloque(String id) {
+    return _intentar(() => _servicio.eliminarBloque(id));
+  }
+
+  /// Guarda los bloques sugeridos de una entrega. Devuelve cuántos guardó (o
+  /// el mensaje de error).
+  Future<(int, String?)> generarBloques(String entregaId) async {
+    var guardados = 0;
+    final error = await _intentar(() async {
+      guardados = await _servicio.generarBloques(entregaId);
+    });
+    return (guardados, error);
+  }
+
+  Future<(int, String?)> generarBloquesDeTodas() async {
+    var guardados = 0;
+    final error = await _intentar(() async {
+      guardados = await _servicio.generarBloquesDeTodas();
+    });
+    return (guardados, error);
+  }
+
+  /// Vuelve a calcular los avisos con la hora actual (pasa el tiempo y toca
+  /// avisar de otra entrega) sin volver a consultar los datos.
+  void actualizarAvisos() => notifyListeners();
+
+  /// Recarga los datos sin mostrar la pantalla de carga (por ejemplo, cuando
+  /// pasa el tiempo y cambian los avisos).
+  Future<void> refrescar() async {
+    await _leer();
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------- privados
 
   Future<void> _leer() async {
@@ -180,6 +274,10 @@ class ControladorEntregas extends ChangeNotifier {
       _materias = await _servicio.listarMaterias();
       _pendientes = await _servicio.pendientes();
       _completadas = await _servicio.completadasRecientes();
+      _horarios = await _servicio.listarHorarios();
+      final bloques = await _servicio.listarBloques();
+      bloques.sort((a, b) => a.inicio.compareTo(b.inicio));
+      _bloques = bloques;
       _errorDeCarga = null;
     } on ServicioNoDisponibleException catch (e) {
       _errorDeCarga = e.mensaje;

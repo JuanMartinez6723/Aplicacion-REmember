@@ -110,8 +110,7 @@ class FiltroEntregas {
             limite.month == actual.month &&
             limite.day == actual.day;
       case PeriodoFiltro.proximos7:
-        return !vencida &&
-            !limite.isAfter(actual.add(const Duration(days: 7)));
+        return !vencida && !limite.isAfter(actual.add(const Duration(days: 7)));
     }
   }
 

@@ -25,10 +25,33 @@ abstract class RepositorioEntregas {
     required DateTime fechaLimite,
     String? descripcion,
     Importancia importancia = Importancia.media,
+    int? horasEstimadas,
+    NivelRecordatorio nivelRecordatorio = NivelRecordatorio.normal,
   });
 
   Future<Entrega> actualizarEntrega(Entrega entrega);
 
   /// Borra la entrega de forma permanente.
   Future<void> eliminarEntrega(String id);
+
+  Future<List<HorarioClase>> listarHorarios();
+
+  Future<HorarioClase> crearHorario({
+    required String materiaId,
+    required int diaSemana,
+    required int inicioMin,
+    required int finMin,
+  });
+
+  Future<void> eliminarHorario(String id);
+
+  Future<List<BloqueEstudio>> listarBloques();
+
+  Future<BloqueEstudio> crearBloque({
+    required String entregaId,
+    required DateTime inicio,
+    required DateTime fin,
+  });
+
+  Future<void> eliminarBloque(String id);
 }

@@ -6,6 +6,8 @@ import '../domain/repositorio_entregas.dart';
 class RepositorioEnMemoria implements RepositorioEntregas {
   final List<Materia> _materias = [];
   final List<Entrega> _entregas = [];
+  final List<HorarioClase> _horarios = [];
+  final List<BloqueEstudio> _bloques = [];
   int _siguienteId = 1;
 
   String _nuevoId() => '${_siguienteId++}';
@@ -47,7 +49,10 @@ class RepositorioEnMemoria implements RepositorioEntregas {
       throw StateError('No existe la materia $id');
     }
     // Igual que en la base de datos (on delete cascade).
+    final ids = _entregas.where((e) => e.materiaId == id).map((e) => e.id);
+    _bloques.removeWhere((b) => ids.contains(b.entregaId));
     _entregas.removeWhere((e) => e.materiaId == id);
+    _horarios.removeWhere((h) => h.materiaId == id);
   }
 
   @override
@@ -68,6 +73,8 @@ class RepositorioEnMemoria implements RepositorioEntregas {
     required DateTime fechaLimite,
     String? descripcion,
     Importancia importancia = Importancia.media,
+    int? horasEstimadas,
+    NivelRecordatorio nivelRecordatorio = NivelRecordatorio.normal,
   }) async {
     final entrega = Entrega(
       id: _nuevoId(),
@@ -76,6 +83,8 @@ class RepositorioEnMemoria implements RepositorioEntregas {
       fechaLimite: fechaLimite,
       descripcion: descripcion,
       importancia: importancia,
+      horasEstimadas: horasEstimadas,
+      nivelRecordatorio: nivelRecordatorio,
     );
     _entregas.add(entrega);
     return entrega;
@@ -97,6 +106,65 @@ class RepositorioEnMemoria implements RepositorioEntregas {
     _entregas.removeWhere((e) => e.id == id);
     if (_entregas.length == antes) {
       throw StateError('No existe la entrega $id');
+    }
+    _bloques.removeWhere((b) => b.entregaId == id);
+  }
+
+  @override
+  Future<List<HorarioClase>> listarHorarios() async => List.of(_horarios);
+
+  @override
+  Future<HorarioClase> crearHorario({
+    required String materiaId,
+    required int diaSemana,
+    required int inicioMin,
+    required int finMin,
+  }) async {
+    final horario = HorarioClase(
+      id: _nuevoId(),
+      materiaId: materiaId,
+      diaSemana: diaSemana,
+      inicioMin: inicioMin,
+      finMin: finMin,
+    );
+    _horarios.add(horario);
+    return horario;
+  }
+
+  @override
+  Future<void> eliminarHorario(String id) async {
+    final antes = _horarios.length;
+    _horarios.removeWhere((h) => h.id == id);
+    if (_horarios.length == antes) {
+      throw StateError('No existe el horario $id');
+    }
+  }
+
+  @override
+  Future<List<BloqueEstudio>> listarBloques() async => List.of(_bloques);
+
+  @override
+  Future<BloqueEstudio> crearBloque({
+    required String entregaId,
+    required DateTime inicio,
+    required DateTime fin,
+  }) async {
+    final bloque = BloqueEstudio(
+      id: _nuevoId(),
+      entregaId: entregaId,
+      inicio: inicio,
+      fin: fin,
+    );
+    _bloques.add(bloque);
+    return bloque;
+  }
+
+  @override
+  Future<void> eliminarBloque(String id) async {
+    final antes = _bloques.length;
+    _bloques.removeWhere((b) => b.id == id);
+    if (_bloques.length == antes) {
+      throw StateError('No existe el bloque $id');
     }
   }
 }

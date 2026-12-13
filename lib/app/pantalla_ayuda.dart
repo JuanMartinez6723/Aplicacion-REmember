@@ -21,6 +21,22 @@ class PantallaAyuda extends StatelessWidget {
           'eliges otra.',
     ),
     (
+      'Registra tu horario',
+      'En "Horario de clases" agregas las clases de cada materia por día y '
+          'hora. Así los bloques de estudio nunca se cruzan con ellas.',
+    ),
+    (
+      'Elige cuánto insistir',
+      'Al registrar una entrega indica las horas estimadas y el nivel de '
+          'recordatorio: suave, normal o intensivo. Los avisos aparecen en '
+          '"Recordatorios" y, si lo activas, como notificación del navegador.',
+    ),
+    (
+      'Reserva bloques de estudio',
+      'En el detalle de una entrega, "Sugerir bloques" propone ratos libres '
+          'antes de la fecha límite, o puedes agregar uno a mano.',
+    ),
+    (
       'Busca y filtra',
       'Arriba del menú está la búsqueda: filtra mientras escribes. Al tocarla '
           'aparecen los filtros por materia, importancia y plazo.',
@@ -40,7 +56,7 @@ class PantallaAyuda extends StatelessWidget {
   static const List<(String, String)> _reglas = [
     (
       'Fecha futura',
-      'La fecha límite de una entrega debe ser posterior al momento actual.',
+      'La fecha límite de una entrega debe ser posterior al momento actual: no se aceptan fechas que ya pasaron.',
     ),
     (
       'Sin entregas repetidas',
@@ -60,6 +76,11 @@ class PantallaAyuda extends StatelessWidget {
       'Materias con pendientes',
       'Una materia con entregas pendientes no se puede eliminar. Si solo '
           'tiene completadas, se elimina con ellas.',
+    ),
+    (
+      'Bloques sin cruces',
+      'Un bloque de estudio no puede cruzarse con una clase ni con otro '
+          'bloque; sí puede empezar justo cuando el anterior termina.',
     ),
   ];
 
@@ -133,11 +154,7 @@ class PantallaAyuda extends StatelessWidget {
           const SizedBox(height: 24),
           const _Titulo('Cómo usarla'),
           for (var i = 0; i < _pasos.length; i++)
-            _Item(
-              marca: '${i + 1}',
-              titulo: _pasos[i].$1,
-              texto: _pasos[i].$2,
-            ),
+            _Item(marca: '${i + 1}', titulo: _pasos[i].$1, texto: _pasos[i].$2),
           const SizedBox(height: 24),
           const _Titulo('Reglas que aplica'),
           for (var i = 0; i < _reglas.length; i++)
@@ -163,9 +180,8 @@ class _Titulo extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         texto,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w800),
       ),
     );
   }

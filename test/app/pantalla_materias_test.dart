@@ -88,8 +88,9 @@ void main() {
     expect(find.text('Materia renombrada'), findsOneWidget);
   });
 
-  testWidgets('renombrar con el nombre de otra materia muestra el error',
-      (tester) async {
+  testWidgets('renombrar con el nombre de otra materia muestra el error', (
+    tester,
+  ) async {
     final calculo = await servicio.registrarMateria('Cálculo');
     await servicio.registrarMateria('Física');
     await mostrar(tester);
@@ -108,8 +109,9 @@ void main() {
     expect(find.byKey(const Key('campo-nombre-materia')), findsOneWidget);
   });
 
-  testWidgets('R5: una materia con pendientes no se elimina y se explica',
-      (tester) async {
+  testWidgets('R5: una materia con pendientes no se elimina y se explica', (
+    tester,
+  ) async {
     final materia = await conPendiente('Cálculo');
     await mostrar(tester);
 
@@ -123,8 +125,9 @@ void main() {
     expect(find.text('Cálculo'), findsOneWidget);
   });
 
-  testWidgets('elimina una materia sin pendientes tras confirmar',
-      (tester) async {
+  testWidgets('elimina una materia sin pendientes tras confirmar', (
+    tester,
+  ) async {
     final materia = await servicio.registrarMateria('Cálculo');
     await mostrar(tester);
 

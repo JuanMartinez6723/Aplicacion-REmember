@@ -3,12 +3,7 @@ import 'package:recordatorios_entregas/domain/calendario.dart';
 import 'package:recordatorios_entregas/domain/modelos.dart';
 
 Entrega _entrega(String id, DateTime fecha, {String titulo = 'Taller'}) {
-  return Entrega(
-    id: id,
-    materiaId: 'm1',
-    titulo: titulo,
-    fechaLimite: fecha,
-  );
+  return Entrega(id: id, materiaId: 'm1', titulo: titulo, fechaLimite: fecha);
 }
 
 void main() {
@@ -21,14 +16,16 @@ void main() {
       expect(dias.length, 35);
     });
 
-    test('febrero de 2027 empieza en lunes y termina en domingo: 4 semanas',
-        () {
-      final dias = diasDeLaCuadricula(DateTime(2027, 2));
+    test(
+      'febrero de 2027 empieza en lunes y termina en domingo: 4 semanas',
+      () {
+        final dias = diasDeLaCuadricula(DateTime(2027, 2));
 
-      expect(dias.first, DateTime(2027, 2, 1));
-      expect(dias.last, DateTime(2027, 2, 28));
-      expect(dias.length, 28);
-    });
+        expect(dias.first, DateTime(2027, 2, 1));
+        expect(dias.last, DateTime(2027, 2, 28));
+        expect(dias.length, 28);
+      },
+    );
 
     test('agosto de 2027 empieza en domingo: necesita 6 semanas', () {
       final dias = diasDeLaCuadricula(DateTime(2027, 8));
@@ -57,14 +54,22 @@ void main() {
           for (var i = 1; i < dias.length; i++) {
             expect(
               dias[i],
-              DateTime(dias[i - 1].year, dias[i - 1].month, dias[i - 1].day + 1),
+              DateTime(
+                dias[i - 1].year,
+                dias[i - 1].month,
+                dias[i - 1].day + 1,
+              ),
               reason: '$anio-$mes',
             );
           }
           // Están todos los días del mes.
           final delMes = DateTime(anio, mes + 1, 0).day;
           for (var d = 1; d <= delMes; d++) {
-            expect(dias, contains(DateTime(anio, mes, d)), reason: '$anio-$mes');
+            expect(
+              dias,
+              contains(DateTime(anio, mes, d)),
+              reason: '$anio-$mes',
+            );
           }
         }
       }
@@ -85,8 +90,14 @@ void main() {
 
     test('título del mes y descripción del día', () {
       expect(tituloDelMes(DateTime(2026, 12)), 'Diciembre 2026');
-      expect(descripcionDelDia(DateTime(2026, 12, 8)), 'martes, 8 de diciembre');
-      expect(descripcionDelDia(DateTime(2026, 12, 6)), 'domingo, 6 de diciembre');
+      expect(
+        descripcionDelDia(DateTime(2026, 12, 8)),
+        'martes, 8 de diciembre',
+      );
+      expect(
+        descripcionDelDia(DateTime(2026, 12, 6)),
+        'domingo, 6 de diciembre',
+      );
     });
 
     test('mismoDia ignora la hora', () {
@@ -102,20 +113,33 @@ void main() {
   });
 
   group('Agrupar entregas por día', () {
-    test('las junta por día de la fecha límite, ordenadas por hora y título',
-        () {
-      final tarde = _entrega('1', DateTime(2026, 12, 8, 23, 59), titulo: 'B');
-      final temprano = _entrega('2', DateTime(2026, 12, 8, 8, 0), titulo: 'C');
-      final igualHoraA = _entrega('3', DateTime(2026, 12, 9, 10, 0), titulo: 'a');
-      final igualHoraB = _entrega('4', DateTime(2026, 12, 9, 10, 0), titulo: 'B');
+    test(
+      'las junta por día de la fecha límite, ordenadas por hora y título',
+      () {
+        final tarde = _entrega('1', DateTime(2026, 12, 8, 23, 59), titulo: 'B');
+        final temprano = _entrega(
+          '2',
+          DateTime(2026, 12, 8, 8, 0),
+          titulo: 'C',
+        );
+        final igualHoraA = _entrega(
+          '3',
+          DateTime(2026, 12, 9, 10, 0),
+          titulo: 'a',
+        );
+        final igualHoraB = _entrega(
+          '4',
+          DateTime(2026, 12, 9, 10, 0),
+          titulo: 'B',
+        );
 
-      final grupos =
-          agruparPorDia([tarde, igualHoraB, temprano, igualHoraA]);
+        final grupos = agruparPorDia([tarde, igualHoraB, temprano, igualHoraA]);
 
-      expect(grupos.keys.length, 2);
-      expect(grupos[DateTime(2026, 12, 8)]!.map((e) => e.id), ['2', '1']);
-      expect(grupos[DateTime(2026, 12, 9)]!.map((e) => e.id), ['3', '4']);
-    });
+        expect(grupos.keys.length, 2);
+        expect(grupos[DateTime(2026, 12, 8)]!.map((e) => e.id), ['2', '1']);
+        expect(grupos[DateTime(2026, 12, 9)]!.map((e) => e.id), ['3', '4']);
+      },
+    );
 
     test('23:59 y 00:00 caen en días distintos', () {
       final a = _entrega('1', DateTime(2026, 12, 8, 23, 59));

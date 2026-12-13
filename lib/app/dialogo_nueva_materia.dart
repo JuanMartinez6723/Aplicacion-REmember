@@ -29,8 +29,9 @@ class _EstadoDialogoNuevaMateria extends State<DialogoNuevaMateria> {
       _guardando = true;
       _error = null;
     });
-    final (materia, error) =
-        await widget.controlador.registrarMateria(_nombre.text);
+    final (materia, error) = await widget.controlador.registrarMateria(
+      _nombre.text,
+    );
     if (!mounted) return;
     if (error == null) {
       Navigator.of(context).pop(materia);
