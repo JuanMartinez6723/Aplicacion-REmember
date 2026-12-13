@@ -113,6 +113,65 @@ void main() {
         expect(releida?.fechaLimite, DateTime(2026, 12, 9, 10, 0));
       });
 
+      test('guarda y recupera descripción, importancia y fecha de completado',
+          () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final materia =
+            await servicio.registrarMateria('Prueba modelo $sufijo');
+        materiasCreadas.add(materia.id);
+
+        final sinDatos = await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Sin extras $sufijo',
+          fechaLimite: DateTime(2026, 12, 9, 10, 0),
+        );
+        expect(sinDatos.descripcion, isNull);
+        expect(sinDatos.importancia, Importancia.media);
+        expect(sinDatos.completadaEn, isNull);
+
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Con extras $sufijo',
+          fechaLimite: DateTime(2026, 12, 9, 10, 0),
+          descripcion: 'Leer el capítulo 3',
+          importancia: Importancia.alta,
+        );
+        expect(entrega.descripcion, 'Leer el capítulo 3');
+        expect(entrega.importancia, Importancia.alta);
+
+        reloj.avanzarA(DateTime(2026, 12, 7, 9, 30));
+        await servicio.completarEntrega(entrega.id);
+
+        final otroCliente = SupabaseClient(
+          ConfiguracionSupabase.url,
+          ConfiguracionSupabase.clave,
+        );
+        final releida =
+            await RepositorioSupabase(otroCliente).buscarEntrega(entrega.id);
+        expect(releida?.descripcion, 'Leer el capítulo 3');
+        expect(releida?.importancia, Importancia.alta);
+        expect(releida?.completadaEn, DateTime(2026, 12, 7, 9, 30));
+      });
+
+      test('la base de datos rechaza una descripción de más de 500 caracteres',
+          () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final repositorio = RepositorioSupabase(cliente);
+        final materia =
+            await repositorio.crearMateria('Prueba límite $sufijo');
+        materiasCreadas.add(materia.id);
+
+        await expectLater(
+          repositorio.crearEntrega(
+            materiaId: materia.id,
+            titulo: 'Descripción larga',
+            fechaLimite: DateTime(2026, 12, 9),
+            descripcion: 'a' * (Entrega.maxDescripcion + 1),
+          ),
+          throwsA(isA<ServicioNoDisponibleException>()),
+        );
+      });
+
       test(
           'actualizar una entrega que ya no existe no se reporta como servicio '
           'caído', () async {

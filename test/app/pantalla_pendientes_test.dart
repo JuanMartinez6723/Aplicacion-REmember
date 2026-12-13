@@ -215,6 +215,74 @@ void main() {
     expect(find.text('Taller 1'), findsNothing);
   });
 
+  testWidgets('la tarjeta muestra la importancia de la entrega',
+      (tester) async {
+    final materia = await servicio.registrarMateria('Cálculo');
+    await servicio.registrarEntrega(
+      materiaId: materia.id,
+      titulo: 'Taller 1',
+      fechaLimite: DateTime(2026, 12, 7, 10, 0),
+      importancia: Importancia.alta,
+    );
+
+    await _mostrarPantalla(tester, servicio);
+
+    expect(find.text('Alta'), findsOneWidget);
+  });
+
+  testWidgets(
+      'editar muestra la descripción y la importancia guardadas y permite '
+      'cambiarlas', (tester) async {
+    final materia = await servicio.registrarMateria('Cálculo');
+    await servicio.registrarEntrega(
+      materiaId: materia.id,
+      titulo: 'Taller 1',
+      fechaLimite: DateTime(2026, 12, 7, 10, 0),
+      descripcion: 'Leer el capítulo 3',
+      importancia: Importancia.alta,
+    );
+    await _mostrarPantalla(tester, servicio);
+
+    await tester.tap(find.text('Taller 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar entrega'), findsOneWidget);
+    expect(find.text('Leer el capítulo 3'), findsOneWidget);
+    final alta = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, 'Alta'),
+    );
+    expect(alta.selected, isTrue);
+
+    await tester.enterText(find.byType(TextField).at(1), 'Leer el capítulo 4');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Baja'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    final guardada = (await servicio.pendientes()).single;
+    expect(guardada.descripcion, 'Leer el capítulo 4');
+    expect(guardada.importancia, Importancia.baja);
+  });
+
+  testWidgets('en una entrega sin importancia elegida, el formulario marca Media',
+      (tester) async {
+    final materia = await servicio.registrarMateria('Cálculo');
+    await servicio.registrarEntrega(
+      materiaId: materia.id,
+      titulo: 'Taller 1',
+      fechaLimite: DateTime(2026, 12, 7, 10, 0),
+    );
+    await _mostrarPantalla(tester, servicio);
+
+    await tester.tap(find.text('Taller 1'));
+    await tester.pumpAndSettle();
+
+    final media = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, 'Media'),
+    );
+    expect(media.selected, isTrue);
+  });
+
   testWidgets('el botón de tema cambia entre modo oscuro y claro',
       (tester) async {
     final modoTema = ValueNotifier(ThemeMode.dark);

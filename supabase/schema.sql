@@ -20,6 +20,26 @@ create table if not exists public.entregas (
   creada_en timestamptz not null default now()
 );
 
+-- Ampliación v2 (descripción, importancia y momento en que se completó).
+-- Son columnas nuevas con valores por defecto, así que la versión anterior
+-- de la aplicación sigue funcionando con la misma base de datos.
+alter table public.entregas
+  add column if not exists descripcion text
+    check (descripcion is null or length(descripcion) <= 500);
+
+alter table public.entregas
+  add column if not exists importancia text not null default 'media'
+    check (importancia in ('baja', 'media', 'alta'));
+
+alter table public.entregas
+  add column if not exists completada_en timestamptz;
+
+-- Las entregas que ya estaban completadas no tienen fecha de completado: se
+-- les asigna el momento de esta migración (solo se toca lo que está vacío).
+update public.entregas
+  set completada_en = now()
+  where completada and completada_en is null;
+
 -- Segunda línea de defensa de la regla R2 (y de materias repetidas): aunque
 -- dos registros lleguen a la vez, la base rechaza el duplicado.
 create unique index if not exists materias_nombre_unico

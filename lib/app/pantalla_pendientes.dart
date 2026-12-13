@@ -228,6 +228,17 @@ class _TarjetaEntrega extends StatelessWidget {
   final VoidCallback alCompletar;
   final bool completando;
 
+  Color _colorImportancia(ColorScheme esquema) {
+    switch (entrega.importancia) {
+      case Importancia.alta:
+        return esquema.error;
+      case Importancia.media:
+        return esquema.primary;
+      case Importancia.baja:
+        return esquema.onSurfaceVariant;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
@@ -293,6 +304,27 @@ class _TarjetaEntrega extends StatelessWidget {
                           formatearFechaHora(entrega.fechaLimite),
                           style: tema.textTheme.bodySmall?.copyWith(
                             color: esquema.onSurfaceVariant,
+                          ),
+                        ),
+                        Tooltip(
+                          message: 'Importancia ${entrega.importancia.etiqueta}',
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.flag_outlined,
+                                size: 16,
+                                color: _colorImportancia(esquema),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                entrega.importancia.etiqueta,
+                                style: tema.textTheme.bodySmall?.copyWith(
+                                  color: _colorImportancia(esquema),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

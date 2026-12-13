@@ -90,6 +90,8 @@ class RepositorioSupabase implements RepositorioEntregas {
     required String materiaId,
     required String titulo,
     required DateTime fechaLimite,
+    String? descripcion,
+    Importancia importancia = Importancia.media,
   }) {
     return _ejecutar(
       () async {
@@ -99,6 +101,8 @@ class RepositorioSupabase implements RepositorioEntregas {
               'materia_id': materiaId,
               'titulo': titulo,
               'fecha_limite': fechaLimite.toUtc().toIso8601String(),
+              'descripcion': descripcion,
+              'importancia': importancia.valor,
             })
             .select()
             .single();
@@ -123,6 +127,9 @@ class RepositorioSupabase implements RepositorioEntregas {
               'titulo': entrega.titulo,
               'fecha_limite': entrega.fechaLimite.toUtc().toIso8601String(),
               'completada': entrega.completada,
+              'descripcion': entrega.descripcion,
+              'importancia': entrega.importancia.valor,
+              'completada_en': entrega.completadaEn?.toUtc().toIso8601String(),
             })
             .eq('id', entrega.id)
             .select();
@@ -192,6 +199,11 @@ class RepositorioSupabase implements RepositorioEntregas {
       // La base devuelve la fecha en UTC; se pasa a la hora local de la persona.
       fechaLimite: DateTime.parse(fila['fecha_limite'] as String).toLocal(),
       completada: fila['completada'] as bool,
+      descripcion: fila['descripcion'] as String?,
+      importancia: Importancia.desde(fila['importancia'] as String?),
+      completadaEn: fila['completada_en'] == null
+          ? null
+          : DateTime.parse(fila['completada_en'] as String).toLocal(),
     );
   }
 }
