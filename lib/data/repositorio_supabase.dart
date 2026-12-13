@@ -67,6 +67,41 @@ class RepositorioSupabase implements RepositorioEntregas {
   }
 
   @override
+  Future<Materia> renombrarMateria(String id, String nombre) {
+    return _ejecutar(
+      () async {
+        final filas = await _cliente
+            .from('materias')
+            .update({'nombre': nombre})
+            .eq('id', id)
+            .select();
+        if (filas.isEmpty) {
+          throw const ReglaDeNegocioException('La materia indicada no existe.');
+        }
+        return _materiaDesde(filas.first);
+      },
+      mensajeDuplicado: 'Ya existe una materia llamada "$nombre".',
+    );
+  }
+
+  @override
+  Future<void> eliminarMateria(String id) {
+    return _ejecutar(() async {
+      // Se pide la lista de filas borradas: si no se borró ninguna, o la
+      // materia ya no existe o la base se negó porque tiene entregas
+      // pendientes (ver supabase/schema.sql, segunda línea de defensa de R5).
+      final filas =
+          await _cliente.from('materias').delete().eq('id', id).select();
+      if (filas.isEmpty) {
+        throw const ReglaDeNegocioException(
+          'No se pudo eliminar la materia: ya no existe o tiene entregas '
+          'pendientes.',
+        );
+      }
+    });
+  }
+
+  @override
   Future<List<Entrega>> listarEntregas() {
     return _ejecutar(() async {
       final filas =

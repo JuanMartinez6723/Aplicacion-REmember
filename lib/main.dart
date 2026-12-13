@@ -64,7 +64,7 @@ class _EstadoAplicacionRecordatorios extends State<AplicacionRecordatorios> {
       valueListenable: _modoTema,
       builder: (context, modo, _) {
         return MaterialApp(
-          title: 'Recordatorios de entregas',
+          title: 'REmember',
           debugShowCheckedModeBanner: false,
           theme: TemaApp.claro(),
           darkTheme: TemaApp.oscuro(),

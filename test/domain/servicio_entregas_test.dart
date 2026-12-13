@@ -557,6 +557,151 @@ void main() {
     });
   });
 
+  group('Gestionar materias', () {
+    test('renombra una materia', () async {
+      final renombrada =
+          await servicio.renombrarMateria(materiaId, 'Ingeniería de Software');
+
+      expect(renombrada.nombre, 'Ingeniería de Software');
+      final materias = await servicio.listarMaterias();
+      expect(materias.map((m) => m.nombre), ['Ingeniería de Software']);
+    });
+
+    test('renombrar quita los espacios sobrantes', () async {
+      final renombrada =
+          await servicio.renombrarMateria(materiaId, '  Cálculo  ');
+      expect(renombrada.nombre, 'Cálculo');
+    });
+
+    test('rechaza un nombre vacío', () async {
+      await expectLater(
+        servicio.renombrarMateria(materiaId, '   '),
+        rechazoCon('no puede estar vacío'),
+      );
+    });
+
+    test('rechaza el nombre de otra materia, sin distinguir mayúsculas',
+        () async {
+      await servicio.registrarMateria('Física');
+
+      await expectLater(
+        servicio.renombrarMateria(materiaId, '  FÍSICA '),
+        rechazoCon('Ya existe una materia'),
+      );
+    });
+
+    test('permite cambiar solo las mayúsculas del propio nombre', () async {
+      final renombrada = await servicio.renombrarMateria(
+        materiaId,
+        'DESARROLLO DE SOFTWARE II',
+      );
+      expect(renombrada.nombre, 'DESARROLLO DE SOFTWARE II');
+    });
+
+    test('renombrar una materia que no existe se rechaza', () async {
+      await expectLater(
+        servicio.renombrarMateria('no-existe', 'Otra'),
+        rechazoCon('no existe'),
+      );
+    });
+
+    test('R5: no elimina una materia con entregas pendientes', () async {
+      await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8, 10, 0),
+      );
+
+      await expectLater(
+        servicio.eliminarMateria(materiaId),
+        rechazoCon('tiene 1 entrega pendiente'),
+      );
+      expect(await servicio.listarMaterias(), hasLength(1));
+    });
+
+    test('R5: el mensaje cuenta varias pendientes', () async {
+      for (final titulo in ['Taller 1', 'Taller 2']) {
+        await servicio.registrarEntrega(
+          materiaId: materiaId,
+          titulo: titulo,
+          fechaLimite: DateTime(2026, 12, 8, 10, 0),
+        );
+      }
+
+      await expectLater(
+        servicio.eliminarMateria(materiaId),
+        rechazoCon('tiene 2 entregas pendientes'),
+      );
+    });
+
+    test('borde: con una sola pendiente entre varias completadas, se rechaza',
+        () async {
+      final completada = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Hecha',
+        fechaLimite: DateTime(2026, 12, 8, 10, 0),
+      );
+      await servicio.completarEntrega(completada.id);
+      await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Pendiente',
+        fechaLimite: DateTime(2026, 12, 9, 10, 0),
+      );
+
+      await expectLater(
+        servicio.eliminarMateria(materiaId),
+        rechazoCon('tiene 1 entrega pendiente'),
+      );
+    });
+
+    test('elimina una materia sin entregas', () async {
+      await servicio.eliminarMateria(materiaId);
+      expect(await servicio.listarMaterias(), isEmpty);
+    });
+
+    test('elimina una materia que solo tiene completadas, con ellas',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Hecha',
+        fechaLimite: DateTime(2026, 12, 8, 10, 0),
+      );
+      await servicio.completarEntrega(entrega.id);
+
+      await servicio.eliminarMateria(materiaId);
+
+      expect(await servicio.listarMaterias(), isEmpty);
+      expect(await servicio.completadasRecientes(), isEmpty);
+    });
+
+    test('al eliminar una pendiente, la materia ya se puede eliminar',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8, 10, 0),
+      );
+      await servicio.eliminarEntrega(entrega.id);
+
+      await servicio.eliminarMateria(materiaId);
+      expect(await servicio.listarMaterias(), isEmpty);
+    });
+
+    test('eliminar una materia que no existe se rechaza', () async {
+      await expectLater(
+        servicio.eliminarMateria('no-existe'),
+        rechazoCon('no existe'),
+      );
+    });
+
+    test('el nombre liberado se puede usar en otra materia', () async {
+      await servicio.eliminarMateria(materiaId);
+      final nueva =
+          await servicio.registrarMateria('Desarrollo de Software II');
+      expect(nueva.nombre, 'Desarrollo de Software II');
+    });
+  });
+
   group('Completadas de los últimos 7 días', () {
     // Se consulta siempre el 13 de diciembre, 3:00 p. m.: el límite queda
     // en el 6 de diciembre, 3:00 p. m.

@@ -1,6 +1,6 @@
 {
-    "name": "recordatorios_entregas",
-    "short_name": "recordatorios_entregas",
+    "name": "REmember",
+    "short_name": "REmember",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

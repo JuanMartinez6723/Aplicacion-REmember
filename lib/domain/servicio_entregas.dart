@@ -13,6 +13,8 @@ import 'repositorio_entregas.dart';
 ///  R3. Una entrega completada no se puede completar de nuevo ni editar.
 ///  R4. Solo se pueden eliminar entregas pendientes; las completadas se
 ///      conservan como registro de lo que ya se hizo.
+///  R5. Una materia con entregas pendientes no se puede eliminar. Si solo
+///      tiene entregas completadas, se elimina junto con ellas.
 ///
 /// Las entregas completadas en los últimos [diasDeHistorial] días se
 /// consultan con [completadasRecientes].
@@ -35,22 +37,45 @@ class ServicioEntregas {
   }) : _registro = registro;
 
   Future<Materia> registrarMateria(String nombre) async {
-    final limpio = nombre.trim();
-    if (limpio.isEmpty) {
-      throw const ReglaDeNegocioException(
-        'El nombre de la materia no puede estar vacío.',
-      );
-    }
-    final existentes = await _repositorio.listarMaterias();
-    final repetida = existentes.any(
-      (m) => _normalizar(m.nombre) == _normalizar(limpio),
-    );
-    if (repetida) {
-      throw ReglaDeNegocioException('Ya existe una materia llamada "$limpio".');
-    }
+    final limpio = await _validarNombreMateria(nombre);
     final creada = await _repositorio.crearMateria(limpio);
     _registro.info('materia_registrada', {'materiaId': creada.id});
     return creada;
+  }
+
+  /// Cambia el nombre de una materia. No puede quedar vacío ni repetir el de
+  /// otra materia (cambiar solo mayúsculas o espacios del propio nombre sí
+  /// se permite).
+  Future<Materia> renombrarMateria(String id, String nombre) async {
+    await _obtenerMateria(id);
+    final limpio = await _validarNombreMateria(nombre, ignorarId: id);
+    final renombrada = await _repositorio.renombrarMateria(id, limpio);
+    _registro.info('materia_renombrada', {'materiaId': id});
+    return renombrada;
+  }
+
+  /// R5: elimina una materia que no tiene entregas pendientes. Sus entregas
+  /// completadas se eliminan con ella.
+  Future<void> eliminarMateria(String id) async {
+    final materia = await _obtenerMateria(id);
+    final entregas = await _repositorio.listarEntregas();
+    final pendientes =
+        entregas.where((e) => e.materiaId == id && !e.completada).length;
+    if (pendientes > 0) {
+      _registro.advertencia('regla_rechazada', {
+        'regla': 'R5',
+        'operacion': 'eliminar_materia',
+      });
+      final texto = pendientes == 1
+          ? '1 entrega pendiente'
+          : '$pendientes entregas pendientes';
+      throw ReglaDeNegocioException(
+        'No se puede eliminar "${materia.nombre}" porque tiene $texto. '
+        'Complétalas o elimínalas primero.',
+      );
+    }
+    await _repositorio.eliminarMateria(id);
+    _registro.info('materia_eliminada', {'materiaId': id});
   }
 
   Future<List<Materia>> listarMaterias() => _repositorio.listarMaterias();
@@ -216,6 +241,37 @@ class ServicioEntregas {
   }
 
   // ---------------------------------------------------------------- privados
+
+  Future<Materia> _obtenerMateria(String id) async {
+    final materia = await _repositorio.buscarMateria(id);
+    if (materia == null) {
+      throw const ReglaDeNegocioException('La materia indicada no existe.');
+    }
+    return materia;
+  }
+
+  /// El nombre no puede estar vacío ni repetir el de otra materia (sin
+  /// distinguir mayúsculas ni espacios). Devuelve el nombre sin espacios
+  /// sobrantes.
+  Future<String> _validarNombreMateria(
+    String nombre, {
+    String? ignorarId,
+  }) async {
+    final limpio = nombre.trim();
+    if (limpio.isEmpty) {
+      throw const ReglaDeNegocioException(
+        'El nombre de la materia no puede estar vacío.',
+      );
+    }
+    final existentes = await _repositorio.listarMaterias();
+    final repetida = existentes.any(
+      (m) => m.id != ignorarId && _normalizar(m.nombre) == _normalizar(limpio),
+    );
+    if (repetida) {
+      throw ReglaDeNegocioException('Ya existe una materia llamada "$limpio".');
+    }
+    return limpio;
+  }
 
   Future<Entrega> _obtenerEntrega(String id) async {
     final entrega = await _repositorio.buscarEntrega(id);

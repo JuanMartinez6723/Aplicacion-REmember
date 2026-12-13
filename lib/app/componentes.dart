@@ -309,3 +309,61 @@ class FilaDato extends StatelessWidget {
     );
   }
 }
+
+/// Logo de REmember: un reloj de alarma con visto en un cuadro redondeado y
+/// el nombre con "RE" resaltado. Con [compacto] solo se ve el ícono (para
+/// pantallas angostas).
+class LogoRemember extends StatelessWidget {
+  const LogoRemember({super.key, this.compacto = false});
+
+  final bool compacto;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final esquema = tema.colorScheme;
+    return Semantics(
+      label: 'REmember',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: esquema.primary,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              Icons.alarm_on_rounded,
+              size: 22,
+              color: esquema.onPrimary,
+            ),
+          ),
+          if (!compacto) ...[
+            const SizedBox(width: 10),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'RE',
+                    style: TextStyle(
+                      color: esquema.primary,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const TextSpan(
+                    text: 'member',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+              style: tema.textTheme.titleLarge?.copyWith(letterSpacing: -0.3),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

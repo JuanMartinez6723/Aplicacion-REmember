@@ -56,10 +56,36 @@ create unique index if not exists entregas_titulo_unico_por_materia
 alter table public.materias enable row level security;
 alter table public.entregas enable row level security;
 
+-- Materias: leer, crear y renombrar sin restricción; borrar SOLO las que no
+-- tienen entregas pendientes. Es la segunda línea de defensa de la regla R5.
+-- (Borrar una materia sin pendientes elimina también sus entregas completadas
+-- por "on delete cascade"; ese borrado en cascada no pasa por R4.)
 drop policy if exists "acceso_publico_materias" on public.materias;
-create policy "acceso_publico_materias"
-  on public.materias for all to anon
+drop policy if exists "materias_leer" on public.materias;
+drop policy if exists "materias_crear" on public.materias;
+drop policy if exists "materias_editar" on public.materias;
+drop policy if exists "materias_eliminar_sin_pendientes" on public.materias;
+
+create policy "materias_leer"
+  on public.materias for select to anon
+  using (true);
+
+create policy "materias_crear"
+  on public.materias for insert to anon
+  with check (true);
+
+create policy "materias_editar"
+  on public.materias for update to anon
   using (true) with check (true);
+
+create policy "materias_eliminar_sin_pendientes"
+  on public.materias for delete to anon
+  using (
+    not exists (
+      select 1 from public.entregas e
+      where e.materia_id = materias.id and not e.completada
+    )
+  );
 
 -- Entregas: leer, crear y editar sin restricción; borrar SOLO las pendientes.
 -- Es la segunda línea de defensa de la regla R4 (el servicio ya la aplica):

@@ -441,6 +441,26 @@ void main() {
     expect(find.text('Estas son tus tareas más cercanas'), findsOneWidget);
   });
 
+  testWidgets('el logo de REmember está arriba a la izquierda', (tester) async {
+    await _mostrarPantalla(tester, servicio);
+
+    expect(find.text('REmember'), findsOneWidget);
+    // El logo queda junto al botón de menú, a la izquierda del título.
+    final logo = tester.getTopLeft(find.text('REmember'));
+    final titulo = tester.getTopLeft(find.text('Mis entregas'));
+    expect(logo.dx, lessThan(titulo.dx));
+    expect(logo.dy, lessThan(100));
+  });
+
+  testWidgets('en pantallas angostas el logo se reduce al ícono',
+      (tester) async {
+    await _mostrarPantalla(tester, servicio, tamano: const Size(400, 800));
+
+    expect(find.text('REmember'), findsNothing);
+    expect(find.byIcon(Icons.alarm_on_rounded), findsOneWidget);
+    expect(find.text('Mis entregas'), findsOneWidget);
+  });
+
   group('Barra lateral', () {
     Future<void> sembrar() async {
       final calculo = await servicio.registrarMateria('Cálculo');
@@ -649,6 +669,26 @@ void main() {
       await tester.tap(find.byTooltip('Abrir menú'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('campo-busqueda')), findsOneWidget);
+    });
+
+    testWidgets('desde la barra se llega a Gestionar materias y a la ayuda',
+        (tester) async {
+      await sembrar();
+      await _mostrarPantalla(tester, servicio);
+
+      await _abrirBarra(tester);
+      await tester.tap(find.byKey(const Key('nav-materias')));
+      await tester.pumpAndSettle();
+      expect(find.text('Gestionar materias'), findsOneWidget);
+      expect(find.text('Cálculo'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Al volver, el panel quedó cerrado y se puede abrir otra vez.
+      await _abrirBarra(tester);
+      await tester.tap(find.byKey(const Key('nav-ayuda')));
+      await tester.pumpAndSettle();
+      expect(find.text('Reglas que aplica'), findsOneWidget);
     });
 
     testWidgets('el mismo botón abre y cierra la barra en el celular',
