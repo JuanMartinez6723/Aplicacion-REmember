@@ -8,6 +8,8 @@ tiene pendiente y para cuándo, y no se le pasen los plazos del campus virtual.
 Proyecto final de **Desarrollo de Software II** (Universidad del Valle, 2026-2).
 Repositorio: <https://github.com/JuanMartinez6723/Aplicacion-REmember>
 
+> **Versión actual: 2.0.0** (etiqueta `v2.0-entrega`).
+>
 > **Nota sobre el alcance.** La versión 1 (etiqueta `v1.0-entrega`) fue el **MVP**: el
 > recorrido principal con sus reglas, pruebas, CI y contenedor. La segunda fase añadió
 > usabilidad (barra lateral, calendario, materias, ayuda) y el **alcance comprometido en el
