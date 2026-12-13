@@ -8,6 +8,7 @@ import 'formulario_entrega.dart';
 import 'pantalla_ayuda.dart';
 import 'pantalla_detalle_entrega.dart';
 import 'pantalla_materias.dart';
+import 'vista_calendario.dart';
 import 'vista_completadas.dart';
 import 'vista_pendientes.dart';
 
@@ -113,7 +114,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            enPendientes ? 'Mis entregas' : 'Completadas',
+                            _tituloVista(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: tema.textTheme.titleMedium?.copyWith(
@@ -121,9 +122,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                             ),
                           ),
                           Text(
-                            enPendientes
-                                ? _resumenPendientes(c)
-                                : _resumenCompletadas(c),
+                            _subtituloVista(c),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: tema.textTheme.bodySmall?.copyWith(
@@ -164,7 +163,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                         if (_barraAbierta) ..._panelSobrepuesto(barra, caja),
                       ],
                     ),
-              floatingActionButton: enPendientes
+              floatingActionButton: _vista != VistaInicio.completadas
                   ? FloatingActionButton.extended(
                       backgroundColor: esquema.primary,
                       foregroundColor: esquema.onPrimary,
@@ -222,6 +221,10 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           controlador: c,
           alAbrir: _abrirDetalle,
         ),
+      VistaInicio.calendario => VistaCalendario(
+          controlador: c,
+          alAbrir: _abrirDetalle,
+        ),
       VistaInicio.completadas => VistaCompletadas(controlador: c),
     };
   }
@@ -241,6 +244,18 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
     if (!barraFija) setState(() => _barraAbierta = false);
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => pantalla));
   }
+
+  String _tituloVista() => switch (_vista) {
+        VistaInicio.pendientes => 'Mis entregas',
+        VistaInicio.calendario => 'Calendario',
+        VistaInicio.completadas => 'Completadas',
+      };
+
+  String _subtituloVista(ControladorEntregas c) => switch (_vista) {
+        VistaInicio.pendientes => _resumenPendientes(c),
+        VistaInicio.calendario => 'Fechas límite por día',
+        VistaInicio.completadas => _resumenCompletadas(c),
+      };
 
   String _resumenPendientes(ControladorEntregas c) {
     if (c.errorDeCarga != null) return 'No se pudo cargar';

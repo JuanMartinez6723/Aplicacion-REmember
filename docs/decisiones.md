@@ -211,6 +211,25 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
 - **Registros:** `materia_renombrada` y `materia_eliminada` solo llevan el identificador, y R5
   rechazada se registra como `regla_rechazada` con `regla=R5`.
 
+### D13. Calendario mensual
+
+- **Qué se decidió:** una tercera vista en la barra lateral, "Calendario", con el mes completo
+  (semanas de lunes a domingo). Cada día con entregas pendientes lleva un punto por entrega
+  (hasta tres, y un "+" si hay más) del color de su importancia; al tocar un día se listan sus
+  entregas debajo y al tocar una se abre su detalle. Hay flechas de mes y un botón "Hoy".
+- **Solo pendientes:** el calendario muestra las fechas límite de lo pendiente (incluidas las
+  vencidas, en su día del pasado). Lo completado ya tiene su vista, "Completadas".
+- **Misma búsqueda y filtros:** la búsqueda, la materia y la importancia de la barra también
+  filtran el calendario; el rango de plazo no, porque el calendario ya es una vista por fechas.
+- **Lógica en el dominio:** `lib/domain/calendario.dart` calcula la cuadrícula y agrupa por día
+  con fechas locales y el constructor de fecha (no sumando 24 horas), para que un cambio de hora
+  no corra los días. Tiene pruebas de borde: meses de 4, 5 y 6 semanas, febrero bisiesto, cambio
+  de año y 23:59 contra 00:00.
+- **Sin paquetes nuevos:** la cuadrícula es propia, sin dependencias. Los nombres de meses y días
+  están en español en el código, así que no hace falta inicializar `intl`.
+- **Limitación:** no hay vista de semana ni de día, ni se arrastran entregas para cambiar su
+  fecha. Registrar una entrega desde un día con la fecha ya puesta queda en el backlog.
+
 ## Riesgos
 
 | # | Riesgo | Tipo | Atención |

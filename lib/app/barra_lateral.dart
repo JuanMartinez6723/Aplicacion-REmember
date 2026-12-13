@@ -5,7 +5,7 @@ import '../domain/modelos.dart';
 import 'controlador_entregas.dart';
 
 /// Secciones de la aplicación a las que se llega desde la barra lateral.
-enum VistaInicio { pendientes, completadas }
+enum VistaInicio { pendientes, calendario, completadas }
 
 /// Contenido de la barra lateral: búsqueda (con sus filtros desplegables),
 /// navegación y el cambio de tema. La búsqueda y los filtros se guardan en el controlador, así que se
@@ -175,11 +175,19 @@ class _EstadoBarraLateral extends State<BarraLateral> {
               ),
               const SizedBox(height: 4),
               _Destino(
+                llave: const Key('nav-calendario'),
+                icono: Icons.calendar_month_outlined,
+                texto: 'Calendario',
+                seleccionado: widget.vista == VistaInicio.calendario,
+                alTocar: () => widget.alElegirVista(VistaInicio.calendario),
+              ),
+              const SizedBox(height: 4),
+              _Destino(
                 llave: const Key('nav-completadas'),
                 icono: Icons.task_alt_outlined,
                 texto: 'Completadas',
                 cantidad: c.completadas.length,
-                seleccionado: !enPendientes,
+                seleccionado: widget.vista == VistaInicio.completadas,
                 alTocar: () => widget.alElegirVista(VistaInicio.completadas),
               ),
               const Padding(
