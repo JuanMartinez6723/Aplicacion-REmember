@@ -86,12 +86,12 @@ void main() {
             'Horario integración $sufijo',
           );
           materiasCreadas.add(materia.id);
-          // Lunes de 8:00 a 10:00.
+          // Martes de 3:00 a 4:00 (franja que no se usa en la vida real, porque la base es compartida).
           final clase = await servicio.registrarHorario(
             materiaId: materia.id,
-            diaSemana: DateTime.monday,
-            inicioMin: 8 * 60,
-            finMin: 10 * 60,
+            diaSemana: DateTime.tuesday,
+            inicioMin: 3 * 60,
+            finMin: 4 * 60,
           );
           final entrega = await servicio.registrarEntrega(
             materiaId: materia.id,
@@ -106,23 +106,23 @@ void main() {
           await expectLater(
             servicio.registrarBloque(
               entregaId: entrega.id,
-              inicio: DateTime(2026, 12, 7, 9),
-              fin: DateTime(2026, 12, 7, 11),
+              inicio: DateTime(2026, 12, 8, 3, 30),
+              fin: DateTime(2026, 12, 8, 4, 30),
             ),
             throwsA(
               isA<ReglaDeNegocioException>().having(
                 (e) => e.mensaje,
                 'mensaje',
-                'Este bloque se cruza con tu clase de 8:00 a 10:00',
+                'Este bloque se cruza con tu clase de 3:00 a 4:00',
               ),
             ),
           );
           final bloque = await servicio.registrarBloque(
             entregaId: entrega.id,
-            inicio: DateTime(2026, 12, 7, 10),
-            fin: DateTime(2026, 12, 7, 11),
+            inicio: DateTime(2026, 12, 8, 4),
+            fin: DateTime(2026, 12, 8, 5),
           );
-          expect(bloque.inicio, DateTime(2026, 12, 7, 10));
+          expect(bloque.inicio, DateTime(2026, 12, 8, 4));
 
           final horarios = await servicio.listarHorarios();
           expect(horarios.map((h) => h.id), contains(clase.id));
