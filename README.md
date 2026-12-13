@@ -50,7 +50,7 @@ servidor. Revisa tu conexión a internet e inténtalo de nuevo.") y ofrece **Rei
 - [x] Integración continua (GitHub Actions) con control de calidad y artefacto.
 - [x] Contenedor Docker, indicador de salud (`/health`) y registros.
 - [x] Flujo de entrega continua documentado (ver [Entrega continua](#entrega-continua-cd)).
-- [ ] Revisión técnica de un compañero en los Pull Requests (solicitada; ver [Flujo de trabajo](#flujo-de-trabajo)).
+- [x] Revisión técnica de un compañero en los Pull Requests: 11 comentarios atendidos (ver [Revisión técnica](#revisión-técnica)).
 
 ## Requisitos
 
@@ -82,8 +82,8 @@ flutter pub get
 flutter test --dart-define-from-file=env.json
 ```
 
-Sin `env.json`, `flutter test` corre 43 pruebas y omite 3 (las que usan el Supabase real);
-con `env.json` corren las 46.
+Sin `env.json`, `flutter test` corre 49 pruebas y omite 4 (las que usan el Supabase real);
+con `env.json` corren las 53.
 
 ### 4. Ejecutar la aplicación
 
@@ -126,19 +126,20 @@ Dockerfile, nginx.conf, .dockerignore   Contenedor
 |---|---|---|---|
 | Reglas R1, R2 y R3 (caso válido, rechazo y borde) | `test/domain/servicio_entregas_test.dart` (29) | **R-1**: errores en reglas que dependen de fecha y hora, y en las reglas de negocio | El paso "Control de calidad R-1" del CI se pone en rojo y el log nombra la prueba, p. ej. "R1 … borde: rechaza una fecha exactamente igual a ahora (failed)" |
 | Datos incompletos y consulta de pendientes | mismo archivo | Entradas vacías o inexistentes; orden de pendientes | Igual que arriba |
-| Etiquetas de plazo ("Vence hoy", "Vencida") con reloj fijo | mismo archivo y `test/app/formato_test.dart` | Textos que dependen de la hora actual | Igual que arriba |
-| **Interacción de componentes**: servicio + repositorio Supabase real (guarda, consulta, edita, completa, persistencia, R2 en la base) | `test/integration/repositorio_supabase_test.dart` (3 + 1) | Que las reglas y la base de datos se comporten igual; que los datos persistan | Falla "Pruebas completas" del CI (usa los secretos del repositorio) |
-| **Interacción de componentes**: pantalla + controlador + servicio + repositorio | `test/app/pantalla_pendientes_test.dart` (5) | Que el recorrido funcione de punta a punta en la interfaz (incluido el servicio caído y el reintento) | Falla "Pruebas completas" |
+| Etiquetas de plazo ("Vence hoy", "Vencida") con reloj fijo | mismo archivo y `test/app/formato_test.dart` (incluye la detección de si la fecha cambió al editar) | Textos que dependen de la hora actual | Igual que arriba |
+| **Interacción de componentes**: servicio + repositorio Supabase real (guarda, consulta, edita, completa, persistencia, R2 en la base) | `test/integration/repositorio_supabase_test.dart` (4 + 1) | Que las reglas y la base de datos se comporten igual; que los datos persistan | Falla "Pruebas completas" del CI (usa los secretos del repositorio) |
+| **Interacción de componentes**: pantalla + controlador + servicio + repositorio | `test/app/pantalla_pendientes_test.dart` (7) | Que el recorrido funcione de punta a punta en la interfaz (incluido el servicio caído y el reintento) | Falla "Pruebas completas" |
 | Registros sin datos sensibles | `test/domain/registro_test.dart` (5) y `test/integration/registro_servicio_no_disponible_test.dart` (1) | Fuga de títulos, nombres de materias o claves en los registros | Falla "Pruebas completas" |
 
-Total: 46 pruebas (43 sin `env.json`).
+Total: 53 pruebas (49 sin `env.json`).
 
 ## Integración continua (CI)
 
 Archivo: [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Se ejecuta en cada
 **Pull Request** y en cada **push a `main`**. Pasos, en orden:
 
-1. Obtener el código.
+1. Obtener el código: el commit exacto que se va a registrar (en un PR, el último commit de
+   la rama de origen; para un PR desde un fork, el repositorio del fork).
 2. Instalar Flutter 3.50.3.
 3. Instalar dependencias.
 4. **Análisis estático** (`flutter analyze --no-fatal-infos`): las advertencias y errores
@@ -146,10 +147,15 @@ Archivo: [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Se ejecuta en c
 5. **Control de calidad R-1**: ejecuta primero las pruebas de la lógica de fechas y reglas
    (`test/domain/servicio_entregas_test.dart`). Está atado al riesgo prioritario R-1 y
    aparece como paso propio para que su fallo se vea de inmediato.
-6. **Pruebas completas**, con las claves de Supabase tomadas de los *secrets* del repositorio.
-7. **Construir la versión web** (`flutter build web --release`).
-8. **Registrar la versión del código**: escribe `build/web/version.txt` con `commit=<SHA>`.
-9. **Publicar el artefacto** `recordatorios-web-<SHA>` (carpeta `build/web`).
+6. **Verificar si corren las pruebas con Supabase**: si hay secretos, el resumen de la
+   ejecución dice "Validación completa". Si no los hay (por ejemplo, un PR desde un fork,
+   donde GitHub no entrega secretos), deja una advertencia y un resumen "Validación PARCIAL";
+   en un push a `main` la falta de secretos hace fallar el flujo.
+7. **Pruebas completas**, con las claves de Supabase tomadas de los *secrets* del repositorio.
+8. **Construir la versión web** (`flutter build web --release`).
+9. **Registrar la versión del código**: escribe `build/web/version.txt` con el resultado de
+   `git rev-parse HEAD` y falla si no coincide con el commit esperado.
+10. **Publicar el artefacto** `recordatorios-web-<SHA>` (carpeta `build/web`).
 
 Si un paso falla, los siguientes se omiten, el flujo queda en rojo y **no se publica
 artefacto**. Ninguna prueba está deshabilitada ni se salta en el CI.
@@ -160,8 +166,10 @@ artefacto**. Ninguna prueba está deshabilitada ni se salta en el CI.
 - **Cómo se identifica:** el nombre lleva el SHA completo del commit, y dentro hay un
   `version.txt` con el mismo SHA. En un Pull Request se usa el SHA de la rama del PR
   (`github.event.pull_request.head.sha`), no el commit temporal de fusión que GitHub crea
-  para probarlo (en la primera ejecución el artefacto salió con ese SHA temporal, que no
-  existe en `git log`; se corrigió).
+  para probarlo. En la primera ejecución el artefacto salió con ese SHA temporal, que no
+  existe en `git log`; se corrigió. Tras un comentario de revisión se reforzó: el flujo
+  compila exactamente ese commit, `version.txt` guarda lo que devuelve `git rev-parse HEAD`
+  y el paso falla si no coincide con el SHA esperado.
 - **Comprobación hecha sobre `main`** (commit `877b03a…`, "Merge pull request #7"):
 
 | Nombre del artefacto | `version.txt` | `git log -1 --format=%H` |
@@ -224,10 +232,10 @@ requiere decisión humana:
 | Etapa | Automático | Requiere decisión | Control que la protege |
 |---|---|---|---|
 | Abrir un PR | El CI corre al instante | Quién lo abre y qué incluye | Plantilla de PR (problema, cambios, cómo comprobarlo, qué revisar) |
-| Verificación | Análisis estático, control R-1, pruebas completas, construcción | — | Si algo falla el flujo se detiene y no hay artefacto |
+| Verificación | Análisis estático, control R-1, verificación de secretos, pruebas completas, construcción | — | Si algo falla el flujo se detiene y no hay artefacto |
 | Revisión | — | Una persona revisa el PR y deja observaciones | Por convención no se fusiona con el CI en rojo; la revisión se pide en el PR (ver Flujo de trabajo). La protección de rama de GitHub no está activada: es una mejora pendiente |
 | Integración a `main` | El CI vuelve a correr y publica el artefacto de ese commit | Fusionar el PR (con "Create a merge commit") | El historial conserva las ramas, los commits y los PR |
-| Trazabilidad | El artefacto lleva el SHA en el nombre y en `version.txt` | — | Se puede comprobar con `git log` que el artefacto corresponde al código |
+| Trazabilidad | El artefacto lleva el SHA en el nombre y en `version.txt` (con `git rev-parse HEAD`; falla si no coincide) | — | Se puede comprobar con `git log` que el artefacto corresponde al código |
 | Contenedor | — | Construir y ejecutar la imagen a partir de `build/web` | `.dockerignore`, usuario sin privilegios, `HEALTHCHECK` |
 | Publicación en un servidor | No automatizada | Elegir el servidor y las claves de producción | Solo la clave publicable; las demás no existen en el proyecto |
 | Marcha atrás | — | Volver al artefacto o commit anterior (cada uno queda identificado por su SHA) | Artefactos por SHA; `main` solo avanza mediante PR |
@@ -303,12 +311,39 @@ Detalle completo, con beneficio y costo de cada decisión, en
   comprobarlo y qué debe revisar la persona que revisa. Se fusiona con "Create a merge
   commit" para conservar el historial.
 - Pull Requests destacados: #4 (integración continua), #5 (prueba de fallo del CI, cerrado
-  sin fusionar a propósito) y #7 (estado y registros); ver la pestaña *Pull requests*.
-- **Revisión técnica:** el proyecto lo desarrolla una sola persona; se pidió revisión a un
+  sin fusionar a propósito), #7 (estado y registros), #8 (documentación de la entrega) y #9
+  (ajustes de revisión); ver la pestaña *Pull requests*.
+- **Revisión técnica:** el proyecto lo desarrolla una sola persona y la revisión la hizo un
   compañero externo. Para no frenar el avance, algunos PR se fusionaron con la revisión
-  todavía pendiente (con esa nota en el PR, y con el CI en verde). Sus observaciones y las
-  respuestas se registran en los comentarios de cada PR, y los ajustes se hacen en una rama
-  nueva a partir de `main` actualizada, no sobre ramas ya fusionadas.
+  todavía pendiente (con esa nota en el PR y con el CI en verde). Las observaciones se
+  respondieron en cada hilo y los ajustes se hicieron en ramas nuevas a partir de `main`
+  actualizada, no sobre ramas ya fusionadas (ver la sección siguiente).
+
+## Revisión técnica
+
+El compañero revisor dejó 11 comentarios en tres Pull Requests. Todos resultaron
+pertinentes: uno señalaba un error de comportamiento real, y los demás, robustez, claridad o
+pruebas incompletas. Cada uno se respondió en su hilo con el commit que lo resuelve. Los 3 de
+reglas de negocio se corrigieron antes, en `95f31cd`; los otros 8 se integraron en el PR #9
+(rama `fix/ajustes-de-revision`).
+
+| PR revisado | Comentario | Decisión | Commit |
+|---|---|---|---|
+| Reglas de negocio | El mensaje de R1 decía "ya pasó" aunque también se rechaza una fecha igual a "ahora" | Mensaje corregido ("debe ser posterior al momento actual") y pruebas del borde | `95f31cd` |
+| Reglas de negocio | Probar que R2 permite el mismo título en otra materia | Prueba nueva | `95f31cd` |
+| Reglas de negocio | Probar que R3 rechaza editar solo la fecha de una entrega completada | Pruebas nuevas | `95f31cd` |
+| Persistencia | `actualizarEntrega` con `.single()` confundía "no existe" con "servicio no disponible" | Código: ahora lanza "La entrega indicada no existe." y se probó con Supabase real | `3c581fd` |
+| Persistencia | La clave queda incorporada en la app compilada | Documentación: es pública; la protección depende de RLS, hoy abiertas (D4) | `a54305a` |
+| Persistencia | La prueba de persistencia solo verificaba el identificador | Prueba reforzada: título, fecha, materia y estado `completada` | `3c581fd` |
+| Pantallas | Volver a elegir la fecha original cuenta como cambio y R1 rechaza | Código: `cambioLaFecha` compara hasta el minuto; pruebas nuevas | `2e52b80` |
+| Pantallas | Se podía pedir "completar" varias veces | Código: se ignora la petición repetida y el botón se deshabilita; prueba nueva | `d248c21` |
+| Pantallas | La prueba de "Reintentar" no verificaba la recuperación | Prueba nueva con servicio que cae y se recupera | `d248c21` |
+| CI | PR desde fork: sin secretos las pruebas con Supabase se omiten sin aviso | Paso que marca "Validación PARCIAL"; en `main` los secretos son obligatorios | `05cc7f6` |
+| CI | ¿El SHA registrado corresponde al código compilado? | Checkout del commit exacto y `version.txt` con `git rev-parse HEAD` | `05cc7f6` |
+
+Un dato del proceso: la primera versión del arreglo del comentario de persistencia usaba
+`maybeSingle()` y la prueba nueva falló, porque con la versión de Supabase del proyecto no
+devolvía `null` en una actualización. Se cambió por pedir la lista de filas actualizadas.
 
 ## Limitaciones conocidas
 
@@ -322,6 +357,8 @@ Detalle completo, con beneficio y costo de cada decisión, en
   no afectan el funcionamiento ni detienen el CI.
 - GitHub avisa que las acciones del CI usan Node.js 20 (en desuso); no afecta el resultado.
 - La publicación en un servidor no está automatizada (ver Entrega continua).
+- En un PR desde un fork no hay secretos: el CI omite las pruebas con Supabase y lo marca como
+  validación parcial. Esa rama del flujo no se probó con un fork real.
 
 ## Evidencias
 

@@ -102,13 +102,17 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
   relacionar con un commit no sirve como evidencia.
 - **Decisión:** el flujo ejecuta primero el análisis estático y luego las pruebas de reglas
   como paso propio ("Control de calidad R-1"); solo si todo pasa construye y publica el
-  artefacto `recordatorios-web-<SHA>`, con un `version.txt` que repite el SHA. En un PR se usa
-  el SHA de la rama del PR y no el commit temporal de fusión que GitHub crea.
+  artefacto `recordatorios-web-<SHA>`, con un `version.txt` que repite el SHA. En un PR se
+  compila y se registra el commit de la rama de origen (no el commit temporal de fusión que
+  GitHub crea): `version.txt` guarda `git rev-parse HEAD` y el paso falla si no coincide con
+  el SHA esperado. Un paso previo marca "Validación PARCIAL" si faltan los secretos (PR desde
+  un fork) y en `main` los exige.
 - **Beneficio:** el fallo de R-1 se ve por nombre de paso y de prueba, no hay artefacto de
   código roto, y el SHA permite comprobar con `git log` de dónde salió.
 - **Costo / limitación:** cada ejecución tarda cerca de 2 minutos; las pruebas con Supabase
-  real dependen de los *secrets* del repositorio. Se demostraron dos fallos (análisis estático
-  y R-1) en una rama descartable.
+  real dependen de los *secrets* del repositorio; un PR ya no se prueba fusionado con `main`
+  (lo cubre la ejecución del push a `main`). Se demostraron dos fallos (análisis estático y
+  R-1) en una rama descartable.
 
 ### D8. Registros con eventos y códigos, sin datos de la persona
 
