@@ -6,10 +6,7 @@ Las ideas nuevas se agregan en la sección "Por analizar" y se priorizan despué
 
 ## Prioridad alta (huecos del recorrido principal)
 
-| Mejora | Qué cambia | Esfuerzo |
-|---|---|---|
-| Pantalla de detalle de la entrega | Al tocar una tarea se abre una pantalla con toda su información y los botones Editar, Eliminar y Marcar como completada. Se quita el botón de completar de cada tarjeta de la lista. El botón de completar debe verse claro y con texto. Solo interfaz y pruebas. | Medio |
-| Eliminar entrega | Nueva operación en repositorio, servicio y Supabase; confirmación antes de borrar; pruebas de la nueva regla. Decidir si las completadas también se pueden borrar. | Medio |
+Sin pendientes: el detalle de la entrega y eliminar entregas se hicieron en la segunda fase (decisión D10).
 
 ## Prioridad media (uso diario)
 
@@ -36,7 +33,7 @@ Las ideas nuevas se agregan en la sección "Por analizar" y se priorizan despué
 
 ## Deuda técnica
 
-- Migrar de `package:flutter/material.dart` a `package:material_ui/material_ui.dart`: `flutter analyze` reporta avisos informativos por el cambio de esta versión de Flutter (8 de este tipo). No afectan el funcionamiento.
+- Migrar de `package:flutter/material.dart` a `package:material_ui/material_ui.dart`: `flutter analyze` reporta avisos informativos por el cambio de esta versión de Flutter (9 de este tipo). No afectan el funcionamiento.
 - Corregir 3 avisos de estilo en el código de registros: `prefer_initializing_formals` (2) y `use_null_aware_elements` (1).
 - Actualizar las acciones del CI (`checkout`, `upload-artifact`): GitHub avisa que usan Node.js 20, en desuso.
 - Activar la protección de la rama `main` (exigir CI en verde y revisión antes de fusionar).

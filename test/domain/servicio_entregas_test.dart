@@ -452,6 +452,111 @@ void main() {
     });
   });
 
+  group('R4: solo se eliminan entregas pendientes', () {
+    test('elimina una entrega pendiente y desaparece de los pendientes',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      final otra = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 2',
+        fechaLimite: DateTime(2026, 12, 9),
+      );
+
+      await servicio.eliminarEntrega(entrega.id);
+
+      final pendientes = await servicio.pendientes();
+      expect(pendientes.map((e) => e.id), [otra.id]);
+    });
+
+    test('rechaza eliminar una entrega completada', () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      await servicio.completarEntrega(entrega.id);
+
+      await expectLater(
+        servicio.eliminarEntrega(entrega.id),
+        rechazoCon('No se puede eliminar una entrega que ya fue completada'),
+      );
+    });
+
+    test('una entrega completada se conserva tras el intento de borrarla',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      await servicio.completarEntrega(entrega.id);
+      await servicio.eliminarEntrega(entrega.id).then((_) {}, onError: (_) {});
+
+      // Sigue existiendo: no se puede completar de nuevo (R3), lo que prueba
+      // que no se borró.
+      await expectLater(
+        servicio.completarEntrega(entrega.id),
+        rechazoCon('ya fue marcada como completada'),
+      );
+    });
+
+    test('rechaza eliminar una entrega que no existe', () async {
+      await expectLater(
+        servicio.eliminarEntrega('no-existe'),
+        rechazoCon('no existe'),
+      );
+    });
+
+    test('eliminar dos veces: la segunda se rechaza porque ya no existe',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      await servicio.eliminarEntrega(entrega.id);
+
+      await expectLater(
+        servicio.eliminarEntrega(entrega.id),
+        rechazoCon('no existe'),
+      );
+    });
+
+    test('al eliminar una entrega se puede volver a usar su título (R2)',
+        () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      await servicio.eliminarEntrega(entrega.id);
+
+      final nueva = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 9),
+      );
+      expect(nueva.titulo, 'Taller 1');
+    });
+
+    test('se puede eliminar una entrega pendiente que ya venció', () async {
+      final entrega = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller 1',
+        fechaLimite: DateTime(2026, 12, 8),
+      );
+      reloj.avanzarA(DateTime(2026, 12, 9, 8, 0));
+
+      await servicio.eliminarEntrega(entrega.id);
+
+      expect(await servicio.pendientes(), isEmpty);
+    });
+  });
+
   group('Descripción, importancia y fecha de completado', () {
     Future<Entrega> crear({String? descripcion, Importancia? importancia}) {
       return servicio.registrarEntrega(

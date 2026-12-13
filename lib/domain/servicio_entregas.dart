@@ -11,6 +11,8 @@ import 'repositorio_entregas.dart';
 ///  R1. La fecha límite debe ser posterior al momento actual.
 ///  R2. No se repite una entrega con el mismo título en la misma materia.
 ///  R3. Una entrega completada no se puede completar de nuevo ni editar.
+///  R4. Solo se pueden eliminar entregas pendientes; las completadas se
+///      conservan como registro de lo que ya se hizo.
 ///
 /// Además de las reglas, cada entrega puede llevar una descripción opcional
 /// (hasta [Entrega.maxDescripcion] caracteres) y un nivel de importancia
@@ -132,6 +134,23 @@ class ServicioEntregas {
     );
     _registro.info('entrega_completada', {'entregaId': completada.id});
     return completada;
+  }
+
+  /// R4: elimina una entrega pendiente de forma permanente. Las entregas
+  /// completadas no se pueden eliminar.
+  Future<void> eliminarEntrega(String id) async {
+    final actual = await _obtenerEntrega(id);
+    if (actual.completada) {
+      _registro.advertencia('regla_rechazada', {
+        'regla': 'R4',
+        'operacion': 'eliminar',
+      });
+      throw const ReglaDeNegocioException(
+        'No se puede eliminar una entrega que ya fue completada.',
+      );
+    }
+    await _repositorio.eliminarEntrega(id);
+    _registro.info('entrega_eliminada', {'entregaId': id});
   }
 
   /// Entregas sin completar, de la fecha límite más cercana a la más lejana.

@@ -146,6 +146,21 @@ class RepositorioSupabase implements RepositorioEntregas {
     );
   }
 
+  @override
+  Future<void> eliminarEntrega(String id) {
+    return _ejecutar(() async {
+      // Se pide la lista de filas borradas: si no se borró ninguna, la
+      // entrega ya no existe. La base de datos solo permite borrar entregas
+      // pendientes (ver supabase/schema.sql), así que una completada tampoco
+      // se borraría aunque se saltaran las reglas del servicio.
+      final filas =
+          await _cliente.from('entregas').delete().eq('id', id).select();
+      if (filas.isEmpty) {
+        throw const ReglaDeNegocioException('La entrega indicada no existe.');
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- privados
 
   /// Ejecuta una operación y traduce los errores técnicos a errores del
