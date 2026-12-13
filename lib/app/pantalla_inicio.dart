@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../domain/modelos.dart';
 import 'barra_lateral.dart';
+import 'componentes.dart';
 import 'controlador_entregas.dart';
 import 'formulario_entrega.dart';
+import 'pantalla_ayuda.dart';
 import 'pantalla_detalle_entrega.dart';
+import 'pantalla_materias.dart';
 import 'vista_completadas.dart';
 import 'vista_pendientes.dart';
 
@@ -60,6 +63,11 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           modoTema: widget.modoTema,
           vista: _vista,
           alElegirVista: (vista) => _elegirVista(vista, fija),
+          alAbrirMaterias: () => _abrirPantalla(
+            fija,
+            PantallaMaterias(controlador: widget.controlador),
+          ),
+          alAbrirAyuda: () => _abrirPantalla(fija, const PantallaAyuda()),
         );
         return ListenableBuilder(
           listenable: widget.controlador,
@@ -87,19 +95,42 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                     child: Icon(_barraAbierta ? Icons.menu_open : Icons.menu),
                   ),
                 ),
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                // Logo a la izquierda y, junto a él, la sección que se está
+                // viendo. En pantallas angostas el logo se reduce al ícono.
+                title: Row(
                   children: [
-                    Text(
-                      enPendientes ? 'Mis entregas' : 'Completadas',
-                      style: tema.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    LogoRemember(compacto: caja.maxWidth < 600),
+                    const SizedBox(width: 14),
+                    Container(
+                      width: 1,
+                      height: 30,
+                      color: esquema.outlineVariant,
                     ),
-                    Text(
-                      enPendientes ? _resumenPendientes(c) : _resumenCompletadas(c),
-                      style: tema.textTheme.bodySmall?.copyWith(
-                        color: esquema.onSurfaceVariant,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            enPendientes ? 'Mis entregas' : 'Completadas',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tema.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            enPendientes
+                                ? _resumenPendientes(c)
+                                : _resumenCompletadas(c),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tema.textTheme.bodySmall?.copyWith(
+                              color: esquema.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -202,6 +233,13 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
       // abierta hasta que la persona la recoja.
       if (!barraFija) _barraAbierta = false;
     });
+  }
+
+  /// Abre una pantalla aparte (materias, ayuda). En el celular, el panel se
+  /// cierra para que al volver se vea la lista.
+  void _abrirPantalla(bool barraFija, Widget pantalla) {
+    if (!barraFija) setState(() => _barraAbierta = false);
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => pantalla));
   }
 
   String _resumenPendientes(ControladorEntregas c) {

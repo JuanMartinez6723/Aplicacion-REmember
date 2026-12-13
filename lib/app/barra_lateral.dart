@@ -17,12 +17,16 @@ class BarraLateral extends StatefulWidget {
     required this.modoTema,
     required this.vista,
     required this.alElegirVista,
+    required this.alAbrirMaterias,
+    required this.alAbrirAyuda,
   });
 
   final ControladorEntregas controlador;
   final ValueNotifier<ThemeMode> modoTema;
   final VistaInicio vista;
   final ValueChanged<VistaInicio> alElegirVista;
+  final VoidCallback alAbrirMaterias;
+  final VoidCallback alAbrirAyuda;
 
   @override
   State<BarraLateral> createState() => _EstadoBarraLateral();
@@ -182,6 +186,24 @@ class _EstadoBarraLateral extends State<BarraLateral> {
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Divider(height: 1),
               ),
+              _Destino(
+                llave: const Key('nav-materias'),
+                icono: Icons.folder_outlined,
+                texto: 'Gestionar materias',
+                cantidad: c.materias.length,
+                alTocar: widget.alAbrirMaterias,
+              ),
+              const SizedBox(height: 4),
+              _Destino(
+                llave: const Key('nav-ayuda'),
+                icono: Icons.help_outline,
+                texto: 'Acerca de / Ayuda',
+                alTocar: widget.alAbrirAyuda,
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Divider(height: 1),
+              ),
               _InterruptorTema(modoTema: widget.modoTema),
             ],
           ),
@@ -203,15 +225,15 @@ class _Destino extends StatelessWidget {
     required this.llave,
     required this.icono,
     required this.texto,
-    required this.cantidad,
-    required this.seleccionado,
+    this.cantidad,
+    this.seleccionado = false,
     required this.alTocar,
   });
 
   final Key llave;
   final IconData icono;
   final String texto;
-  final int cantidad;
+  final int? cantidad;
   final bool seleccionado;
   final VoidCallback alTocar;
 
@@ -232,13 +254,16 @@ class _Destino extends StatelessWidget {
           fontWeight: seleccionado ? FontWeight.w800 : FontWeight.w600,
         ),
       ),
-      trailing: Text(
-        '$cantidad',
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          color: seleccionado ? esquema.primary : esquema.onSurfaceVariant,
-        ),
-      ),
+      trailing: cantidad == null
+          ? null
+          : Text(
+              '$cantidad',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color:
+                    seleccionado ? esquema.primary : esquema.onSurfaceVariant,
+              ),
+            ),
       onTap: alTocar,
     );
   }

@@ -27,6 +27,7 @@ estudio sugeridos, notificaciones del navegador o del celular, importación del 
 | **R2.** No se repite una entrega con el mismo título en la misma materia (sin distinguir mayúsculas ni espacios sobrantes). | "Taller 1" y " taller 1 " en la misma materia: se rechaza. En otra materia: se acepta. | "Ya existe una entrega llamada "Taller 1" en esta materia." |
 | **R3.** Una entrega completada no se puede completar de nuevo ni editar. | Completar dos veces: se rechaza. Editar tras completar: se rechaza. | "Esta entrega ya fue marcada como completada." / "No se puede editar una entrega que ya fue completada." |
 | **R4.** Solo se pueden eliminar entregas pendientes. Las completadas se conservan. | Eliminar una pendiente (incluso vencida): se acepta y desaparece. Eliminar una completada: se rechaza. Al eliminar una entrega, su título se puede volver a usar (R2). | "No se puede eliminar una entrega que ya fue completada." |
+| **R5.** Una materia con entregas pendientes no se puede eliminar. | Con una o más pendientes: se rechaza y el mensaje dice cuántas. Solo con completadas, o sin entregas: se elimina (con su historial). Al eliminarla, su nombre se puede volver a usar. | "No se puede eliminar "X" porque tiene N entregas pendientes. Complétalas o elimínalas primero." |
 
 Decisión sobre un caso límite: **sí se permite completar una entrega ya vencida**, porque
 registrar una entrega tardía es mejor que dejarla pendiente para siempre.
@@ -184,6 +185,31 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
 - **Costo / limitación:** la lista se filtra en memoria después de leer todas las entregas, lo
   cual es suficiente para el volumen de una persona estudiante. Si crece, el filtrado
   pasaría a la consulta en Supabase.
+
+### D12. Gestionar materias y pantalla de ayuda
+
+- **Qué se decidió:** una pantalla "Gestionar materias" (crear, renombrar y eliminar), y una
+  pantalla "Acerca de / Ayuda" (versión, autor, enlace al repositorio, cómo usarla y las reglas
+  en lenguaje simple). Ambas se abren desde la barra lateral.
+- **Eliminar una materia (R5):** se bloquea si tiene entregas pendientes, para no perder trabajo
+  sin querer; el mensaje dice cuántas son. Si solo tiene completadas, se elimina con ellas y la
+  confirmación lo avisa. Se descartaron "borrar todo con aviso" (un clic de más pierde trabajo
+  activo) y "nunca eliminar" (una materia creada por error no tendría arreglo).
+- **Renombrar:** mismo criterio que al crear (sin repetir nombre, sin distinguir mayúsculas ni
+  espacios), ignorando la propia materia: cambiar solo las mayúsculas se permite.
+- **Doble defensa de R5:** el servicio la aplica y la base de datos también: la política
+  `materias_eliminar_sin_pendientes` (en `supabase/schema.sql`) solo deja borrar una materia sin
+  entregas pendientes. Hay una prueba de integración que intenta el borrado directo con la clave
+  pública. Las entregas completadas que se van con la materia lo hacen por `on delete cascade`,
+  que no pasa por la política de R4: es intencional y es la limitación ya documentada en D10.
+- **Versión mostrada:** es una constante de la aplicación; una prueba comprueba que coincida con
+  `pubspec.yaml` para que no se desactualice. Se actualizará al cerrar la segunda fase.
+- **Nombre y logo:** el proyecto se llama **REmember**. El logo es un widget (cuadro con un
+  reloj de alarma y el nombre con "RE" resaltado), sin archivos de imagen; arriba a la izquierda,
+  junto al botón de menú, y reducido al ícono en pantallas de menos de 600 px. También es el
+  título de la pestaña del navegador (`web/index.html` y `web/manifest.json`).
+- **Registros:** `materia_renombrada` y `materia_eliminada` solo llevan el identificador, y R5
+  rechazada se registra como `regla_rechazada` con `regla=R5`.
 
 ## Riesgos
 

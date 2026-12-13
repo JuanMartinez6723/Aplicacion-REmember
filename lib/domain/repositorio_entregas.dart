@@ -9,6 +9,12 @@ abstract class RepositorioEntregas {
 
   Future<Materia> crearMateria(String nombre);
 
+  /// Cambia el nombre de una materia. Falla si la materia no existe.
+  Future<Materia> renombrarMateria(String id, String nombre);
+
+  /// Borra la materia y, con ella, todas sus entregas. Falla si no existe.
+  Future<void> eliminarMateria(String id);
+
   Future<List<Entrega>> listarEntregas();
 
   Future<Entrega?> buscarEntrega(String id);

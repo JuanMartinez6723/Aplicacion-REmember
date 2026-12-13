@@ -1,4 +1,6 @@
-# Recordatorios de entregas
+# REmember
+
+**Recordatorios de entregas universitarias.**
 
 Aplicación para que un estudiante universitario registre sus materias y entregas, vea qué
 tiene pendiente y para cuándo, y no se le pasen los plazos del campus virtual.
@@ -27,7 +29,8 @@ fecha límite y muestra cuánto falta ("Vence hoy", "Vence mañana", "Vence en N
 3. Consultar las entregas pendientes, de la más cercana a la más lejana.
 4. Abrir una entrega para ver su detalle (materia, plazo, fecha, importancia y descripción) y desde allí editarla, completarla o eliminarla (solo si está pendiente).
 5. Buscar y filtrar desde la barra lateral (por texto, materia, importancia y plazo) y revisar en "Completadas" lo que se hizo en los últimos 7 días.
-6. Cerrar y volver a abrir la aplicación: la información sigue guardada (Supabase).
+6. Gestionar las materias (crear, renombrar, eliminar) y consultar "Acerca de / Ayuda", ambas desde la barra lateral.
+7. Cerrar y volver a abrir la aplicación: la información sigue guardada (Supabase).
 
 Cada entrega puede llevar una descripción opcional (hasta 500 caracteres) y un nivel de
 importancia (baja, media o alta; por defecto media). La barra lateral se despliega y se recoge con
@@ -44,6 +47,7 @@ Datos relacionados: **materias** y **entregas** (una materia tiene muchas entreg
 | **R2** | No se repite una entrega con el mismo título en la misma materia (sin distinguir mayúsculas ni espacios sobrantes). | "Ya existe una entrega llamada "…" en esta materia." |
 | **R3** | Una entrega completada no se puede completar de nuevo ni editar. | "Esta entrega ya fue marcada como completada." / "No se puede editar una entrega que ya fue completada." |
 | **R4** | Solo se pueden eliminar entregas pendientes; las completadas se conservan. | "No se puede eliminar una entrega que ya fue completada." |
+| **R5** | Una materia con entregas pendientes no se puede eliminar; si solo tiene completadas, se elimina con ellas. | "No se puede eliminar "X" porque tiene N entregas pendientes. Complétalas o elimínalas primero." |
 
 Ejemplos y casos límite: [`docs/decisiones.md`](docs/decisiones.md).
 Si el servicio de datos no responde, la pantalla lo explica ("No se pudo conectar con el
@@ -89,8 +93,8 @@ flutter pub get
 flutter test --dart-define-from-file=env.json
 ```
 
-Sin `env.json`, `flutter test` corre 115 pruebas y omite 10 (las que usan el Supabase real);
-con `env.json` corren las 125.
+Sin `env.json`, `flutter test` corre 143 pruebas y omite 13 (las que usan el Supabase real);
+con `env.json` corren las 156.
 
 ### 4. Ejecutar la aplicación
 
@@ -131,16 +135,16 @@ Dockerfile, nginx.conf, .dockerignore   Contenedor
 
 | Grupo | Archivo | Riesgo que cubre | Cómo se identifica un fallo |
 |---|---|---|---|
-| Reglas R1 a R4 (caso válido, rechazo y borde) | `test/domain/servicio_entregas_test.dart` | **R-1**: errores en reglas que dependen de fecha y hora, y en las reglas de negocio | El paso "Control de calidad R-1" del CI se pone en rojo y el log nombra la prueba, p. ej. "R1 … borde: rechaza una fecha exactamente igual a ahora (failed)" |
+| Reglas R1 a R5 (caso válido, rechazo y borde) | `test/domain/servicio_entregas_test.dart` | **R-1**: errores en reglas que dependen de fecha y hora, y en las reglas de negocio | El paso "Control de calidad R-1" del CI se pone en rojo y el log nombra la prueba, p. ej. "R1 … borde: rechaza una fecha exactamente igual a ahora (failed)" |
 | Datos incompletos, consulta de pendientes, descripción, importancia y fecha de completado | mismo archivo | Entradas vacías o inexistentes; orden de pendientes; límites de la descripción | Igual que arriba |
 | Completadas de los últimos 7 días (bordes: 6 días, exactamente 7 días, un minuto antes) | mismo archivo | Que el historial cuente los días con el reloj inyectado | Igual que arriba |
 | Búsqueda y filtros (texto sin tildes, materia, importancia, rango de plazo y sus bordes) | `test/domain/filtro_entregas_test.dart` | Resultados equivocados al buscar o filtrar | Falla "Pruebas completas" |
 | Etiquetas de plazo ("Vence hoy", "Vencida") y de completado ("Completada hoy") con reloj fijo | `test/app/formato_test.dart` (incluye la detección de si la fecha cambió al editar) | Textos que dependen de la hora actual | Igual que arriba |
-| **Interacción de componentes**: servicio + repositorio Supabase real (guarda, consulta, edita, completa, elimina, persistencia, R2 y R4 en la base) | `test/integration/repositorio_supabase_test.dart` | Que las reglas y la base de datos se comporten igual; que los datos persistan | Falla "Pruebas completas" del CI (usa los secretos del repositorio) |
-| **Interacción de componentes**: pantalla + controlador + servicio + repositorio (lista, detalle, eliminar, barra lateral, búsqueda y filtros, completadas, servicio caído y reintento) | `test/app/pantalla_inicio_test.dart` | Que el recorrido funcione de punta a punta en la interfaz | Falla "Pruebas completas" |
+| **Interacción de componentes**: servicio + repositorio Supabase real (guarda, consulta, edita, completa, elimina, persistencia, R2, R4 y R5 en la base) | `test/integration/repositorio_supabase_test.dart` | Que las reglas y la base de datos se comporten igual; que los datos persistan | Falla "Pruebas completas" del CI (usa los secretos del repositorio) |
+| **Interacción de componentes**: pantalla + controlador + servicio + repositorio (lista, detalle, eliminar, barra lateral, gestión de materias, ayuda, búsqueda y filtros, completadas, servicio caído y reintento) | `test/app/pantalla_inicio_test.dart` | Que el recorrido funcione de punta a punta en la interfaz | Falla "Pruebas completas" |
 | Registros sin datos sensibles | `test/domain/registro_test.dart` y `test/integration/registro_servicio_no_disponible_test.dart` | Fuga de títulos, descripciones, nombres de materias o claves en los registros | Falla "Pruebas completas" |
 
-Total: 125 pruebas (115 sin `env.json`; las 10 de integración con Supabase se omiten).
+Total: 156 pruebas (143 sin `env.json`; las 13 de integración con Supabase se omiten).
 
 ## Integración continua (CI)
 
@@ -275,8 +279,8 @@ La aplicación escribe eventos en la consola del navegador, con fecha UTC, nivel
 | Evento | Nivel | Datos que incluye |
 |---|---|---|
 | `aplicacion_iniciada`, `configuracion_incompleta` | INFO / ERROR | — |
-| `materia_registrada`, `entrega_registrada`, `entrega_editada`, `entrega_completada` | INFO | Solo el identificador (`entregaId`) |
-| `regla_rechazada` | ADVERTENCIA | `regla=R1/R2/R3/R4` (y la operación en R3) |
+| `materia_registrada`, `materia_renombrada`, `materia_eliminada`, `entrega_registrada`, `entrega_editada`, `entrega_completada`, `entrega_eliminada` | INFO | Solo el identificador (`entregaId` o `materiaId`) |
+| `regla_rechazada` | ADVERTENCIA | `regla=R1/R2/R3/R4/R5` (y la operación en R3 y R5) |
 | `duplicado_rechazado_por_base_de_datos` | ADVERTENCIA | — |
 | `servicio_no_disponible` | ERROR | `tipo=conexion/tiempo_agotado/postgrest` y código |
 

@@ -36,8 +36,15 @@ void main() {
       });
 
       tearDown(() async {
-        // Al borrar la materia se borran sus entregas (on delete cascade).
+        // La base solo borra una materia sin entregas pendientes (R5), así que
+        // primero se borran las pendientes; las completadas se van con la
+        // materia (on delete cascade).
         for (final id in materiasCreadas) {
+          await cliente
+              .from('entregas')
+              .delete()
+              .eq('materia_id', id)
+              .eq('completada', false);
           await cliente.from('materias').delete().eq('id', id);
         }
         materiasCreadas.clear();
@@ -304,6 +311,75 @@ void main() {
             fechaLimite: DateTime(2026, 12, 9),
           ),
           throwsA(isA<ReglaDeNegocioException>()),
+        );
+      });
+
+      test('renombra una materia y rechaza un nombre repetido', () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final a = await servicio.registrarMateria('Prueba renombrar A $sufijo');
+        final b = await servicio.registrarMateria('Prueba renombrar B $sufijo');
+        materiasCreadas.addAll([a.id, b.id]);
+
+        final renombrada = await servicio.renombrarMateria(
+          a.id,
+          'Prueba renombrada $sufijo',
+        );
+        expect(renombrada.nombre, 'Prueba renombrada $sufijo');
+
+        await expectLater(
+          servicio.renombrarMateria(b.id, ' PRUEBA RENOMBRADA $sufijo '),
+          throwsA(isA<ReglaDeNegocioException>()),
+        );
+      });
+
+      test('R5: el servicio rechaza eliminar una materia con pendientes',
+          () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final materia = await servicio.registrarMateria('Prueba R5 $sufijo');
+        materiasCreadas.add(materia.id);
+        await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Taller',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+
+        await expectLater(
+          servicio.eliminarMateria(materia.id),
+          throwsA(isA<ReglaDeNegocioException>()),
+        );
+        expect(
+          (await servicio.listarMaterias()).map((m) => m.id),
+          contains(materia.id),
+        );
+      });
+
+      test(
+          'R5 también la protege la base de datos si se salta el servicio, y '
+          'una materia sin pendientes se elimina con su historial', () async {
+        final sufijo = DateTime.now().microsecondsSinceEpoch;
+        final materia =
+            await servicio.registrarMateria('Prueba R5 base $sufijo');
+        materiasCreadas.add(materia.id);
+        final entrega = await servicio.registrarEntrega(
+          materiaId: materia.id,
+          titulo: 'Taller',
+          fechaLimite: DateTime(2026, 12, 8),
+        );
+
+        // Borrado directo con la clave pública: la base lo ignora.
+        final borradas = await cliente
+            .from('materias')
+            .delete()
+            .eq('id', materia.id)
+            .select();
+        expect(borradas, isEmpty);
+
+        // Completada la única entrega, la materia ya se puede eliminar.
+        await servicio.completarEntrega(entrega.id);
+        await servicio.eliminarMateria(materia.id);
+        expect(
+          (await servicio.listarMaterias()).map((m) => m.id),
+          isNot(contains(materia.id)),
         );
       });
     },

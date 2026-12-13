@@ -84,6 +84,29 @@ class ControladorEntregas extends ChangeNotifier {
     return (creada, error);
   }
 
+  Future<String?> renombrarMateria(String id, String nombre) {
+    return _intentar(() async {
+      await _servicio.renombrarMateria(id, nombre);
+    });
+  }
+
+  /// R5: devuelve el mensaje de rechazo si la materia tiene pendientes. Si la
+  /// materia eliminada era el filtro activo, el filtro se quita.
+  Future<String?> eliminarMateria(String id) async {
+    final error = await _intentar(() async {
+      await _servicio.eliminarMateria(id);
+    });
+    if (error == null && _filtro.materiaId == id) {
+      _filtro = _filtro.copiarCon(materiaId: null);
+      notifyListeners();
+    }
+    return error;
+  }
+
+  /// Cuántas entregas pendientes tiene la materia.
+  int pendientesDe(String materiaId) =>
+      _pendientes.where((e) => e.materiaId == materiaId).length;
+
   Future<String?> registrarEntrega({
     required String materiaId,
     required String titulo,

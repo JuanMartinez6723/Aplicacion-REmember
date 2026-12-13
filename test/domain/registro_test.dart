@@ -207,4 +207,45 @@ void main() {
     expect(todo, isNot(contains('Titulo nuevo privado')));
     expect(todo, isNot(contains('Descripcion privada')));
   });
+
+  test('R5 rechazada y materia eliminada se registran sin nombres', () async {
+    final materia = await servicio.registrarMateria(materiaPrivada);
+    await servicio.registrarEntrega(
+      materiaId: materia.id,
+      titulo: tituloPrivado,
+      fechaLimite: DateTime(2026, 12, 7, 10, 0),
+    );
+
+    await expectLater(
+      servicio.eliminarMateria(materia.id),
+      throwsA(isA<ReglaDeNegocioException>()),
+    );
+    expect(
+      registro.entradas.any(
+        (e) =>
+            e.nivel == NivelRegistro.advertencia &&
+            e.evento == 'regla_rechazada' &&
+            e.datos['regla'] == 'R5',
+      ),
+      isTrue,
+    );
+
+    final otra = await servicio.registrarMateria('Otra materia privada');
+    await servicio.renombrarMateria(otra.id, 'Nombre nuevo privado');
+    await servicio.eliminarMateria(otra.id);
+    final eventos = registro.entradas.map((e) => e.evento);
+    expect(eventos, containsAll(['materia_renombrada', 'materia_eliminada']));
+
+    final todo = registro.entradas
+        .map((e) => '${e.evento} ${e.datos}')
+        .join(' ');
+    for (final privado in [
+      tituloPrivado,
+      materiaPrivada,
+      'Otra materia privada',
+      'Nombre nuevo privado',
+    ]) {
+      expect(todo, isNot(contains(privado)));
+    }
+  });
 }

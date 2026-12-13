@@ -29,6 +29,28 @@ class RepositorioEnMemoria implements RepositorioEntregas {
   }
 
   @override
+  Future<Materia> renombrarMateria(String id, String nombre) async {
+    final indice = _materias.indexWhere((m) => m.id == id);
+    if (indice == -1) {
+      throw StateError('No existe la materia $id');
+    }
+    final renombrada = Materia(id: id, nombre: nombre);
+    _materias[indice] = renombrada;
+    return renombrada;
+  }
+
+  @override
+  Future<void> eliminarMateria(String id) async {
+    final antes = _materias.length;
+    _materias.removeWhere((m) => m.id == id);
+    if (_materias.length == antes) {
+      throw StateError('No existe la materia $id');
+    }
+    // Igual que en la base de datos (on delete cascade).
+    _entregas.removeWhere((e) => e.materiaId == id);
+  }
+
+  @override
   Future<List<Entrega>> listarEntregas() async => List.of(_entregas);
 
   @override
