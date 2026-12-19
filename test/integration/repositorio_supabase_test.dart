@@ -105,7 +105,7 @@ void main() {
 
           await expectLater(
             servicio.registrarBloque(
-              entregaId: entrega.id,
+              entregaIds: [entrega.id],
               inicio: DateTime(2026, 12, 8, 3, 30),
               fin: DateTime(2026, 12, 8, 4, 30),
             ),
@@ -118,7 +118,7 @@ void main() {
             ),
           );
           final bloque = await servicio.registrarBloque(
-            entregaId: entrega.id,
+            entregaIds: [entrega.id],
             inicio: DateTime(2026, 12, 8, 4),
             fin: DateTime(2026, 12, 8, 5),
           );

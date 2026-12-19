@@ -165,19 +165,40 @@ class HorarioClase {
   }
 }
 
-/// Un rato reservado para trabajar en una entrega.
+/// Un rato reservado para trabajar en una o varias entregas a la vez.
 class BloqueEstudio {
   final String id;
-  final String entregaId;
+
+  /// Entregas a las que se dedica el bloque (al menos una). Si son varias,
+  /// la duración del bloque se reparte en partes iguales entre ellas.
+  final List<String> entregaIds;
   final DateTime inicio;
   final DateTime fin;
 
   const BloqueEstudio({
     required this.id,
-    required this.entregaId,
+    required this.entregaIds,
     required this.inicio,
     required this.fin,
   });
 
   Duration get duracion => fin.difference(inicio);
+
+  /// La parte de la duración que le toca a cada entrega del bloque.
+  Duration get duracionPorEntrega => entregaIds.isEmpty
+      ? Duration.zero
+      : Duration(microseconds: duracion.inMicroseconds ~/ entregaIds.length);
+
+  BloqueEstudio copiarCon({
+    List<String>? entregaIds,
+    DateTime? inicio,
+    DateTime? fin,
+  }) {
+    return BloqueEstudio(
+      id: id,
+      entregaIds: entregaIds ?? this.entregaIds,
+      inicio: inicio ?? this.inicio,
+      fin: fin ?? this.fin,
+    );
+  }
 }

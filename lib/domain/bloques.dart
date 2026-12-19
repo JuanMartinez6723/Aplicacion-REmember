@@ -56,6 +56,25 @@ BloqueEstudio? bloqueQueSeCruza(
   return null;
 }
 
+/// Tiempo que ya tienen reservado los bloques para una entrega. Un bloque
+/// compartido reparte su duración entre sus entregas.
+Duration horasCubiertas(String entregaId, Iterable<BloqueEstudio> bloques) {
+  var total = Duration.zero;
+  for (final b in bloques) {
+    if (b.entregaIds.contains(entregaId)) total += b.duracionPorEntrega;
+  }
+  return total;
+}
+
+/// Horas que aún faltan por reservar para una entrega (0 si no estimó horas
+/// o ya están cubiertas).
+Duration horasPorCubrir(Entrega entrega, Iterable<BloqueEstudio> bloques) {
+  final horas = entrega.horasEstimadas;
+  if (horas == null) return Duration.zero;
+  final falta = Duration(hours: horas) - horasCubiertas(entrega.id, bloques);
+  return falta > Duration.zero ? falta : Duration.zero;
+}
+
 /// Propuesta de bloques de estudio en los huecos libres entre [ahora] y la
 /// fecha límite. Evita clases, bloques ya guardados y horas de descanso.
 ///
@@ -68,13 +87,12 @@ List<({DateTime inicio, DateTime fin})> calcularBloques({
   required DateTime ahora,
   required Iterable<HorarioClase> clases,
   required Iterable<BloqueEstudio> bloquesExistentes,
+  Duration? porCubrir,
 }) {
-  final horas = entrega.horasEstimadas;
-  if (horas == null || entrega.completada) return const [];
-  final propios = bloquesExistentes.where((b) => b.entregaId == entrega.id);
-  var pendiente =
-      Duration(hours: horas) -
-      propios.fold(Duration.zero, (suma, b) => suma + b.duracion);
+  if (entrega.completada) return const [];
+  // Con [porCubrir] se reserva ese tiempo (por ejemplo, la suma de varias
+  // entregas que comparten bloques); si no, lo que falte de esta entrega.
+  var pendiente = porCubrir ?? horasPorCubrir(entrega, bloquesExistentes);
   if (pendiente <= Duration.zero) return const [];
 
   // Ocupado: clases + todos los bloques (de cualquier entrega) + propuestos.

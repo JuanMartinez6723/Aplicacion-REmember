@@ -32,7 +32,7 @@ fecha límite y muestra cuánto falta ("Vence hoy", "Vence mañana", "Vence en N
 4. Abrir una entrega para ver su detalle (materia, plazo, fecha, importancia y descripción) y desde allí editarla, completarla o eliminarla (solo si está pendiente).
 5. Buscar y filtrar desde la barra lateral (por texto, materia, importancia y plazo) ver las fechas límite en el calendario mensual y revisar en "Completadas" lo que se hizo en los últimos 7 días.
 6. Gestionar las materias (crear, renombrar, eliminar) y consultar "Acerca de / Ayuda", ambas desde la barra lateral.
-7. Registrar el **horario de clases** de cada materia (día y hora) desde la barra lateral.
+7. Registrar el **horario de clases** de cada materia (día y hora) y ver, editar y generar los **bloques de estudio** (uno o varios por entrega, o compartidos entre varias entregas) desde la barra lateral.
 8. Al registrar una entrega, indicar las **horas estimadas** y el **nivel de recordatorio**
    (suave, normal o intensivo). Los avisos aparecen en el panel "Recordatorios" y, si la
    persona lo activa, como notificación del navegador.
@@ -64,7 +64,8 @@ bloques ya guardados y las horas de descanso, y reparte las horas estimadas en b
 30 minutos a 2 horas. Con varias entregas se agenda primero la de fecha límite más cercana.
 
 Datos relacionados: **materias**, **entregas**, **horarios de clase** y **bloques de estudio**
-(una materia tiene muchas entregas y clases; una entrega tiene muchos bloques).
+(una materia tiene muchas entregas y clases; una entrega tiene muchos bloques y un bloque puede
+compartirse entre varias entregas, repartiendo su duración en partes iguales; ver D16).
 
 ## Reglas de negocio
 

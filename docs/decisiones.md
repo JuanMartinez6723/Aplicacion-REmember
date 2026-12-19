@@ -278,6 +278,23 @@ registrar una entrega tardía es mejor que dejarla pendiente para siempre.
 - **Fuera de alcance:** importar el calendario del campus (la profesora lo marcó como
   opcional) y adaptar el nivel automáticamente al historial de la persona.
 
+### D16. Vista de bloques y bloques compartidos entre entregas
+
+- **Contexto:** los bloques solo se veían y se creaban desde el detalle de cada entrega, y un
+  bloque servía a una sola entrega. Se quería ver todos los bloques en un lugar, editarlos y
+  generarlos eligiendo varias entregas a la vez.
+- **Qué se decidió:** una pantalla "Bloques de estudio" en la barra lateral (lista, nuevo,
+  editar, quitar y generar). Un bloque puede estar dedicado a **varias entregas**; su duración
+  se **reparte en partes iguales** entre ellas al contar las horas cubiertas.
+- **Datos:** el vínculo pasa a la tabla `bloques_entregas` (bloque, entrega; borrado en
+  cascada desde ambos lados) y `bloques_estudio` pierde `entrega_id`. El bloque de
+  `supabase/schema.sql` migra los vínculos existentes y es idempotente.
+- **Reglas:** R6 se aplica igual al crear y al editar (editar no cuenta el propio bloque). El
+  bloque debe terminar antes de la fecha límite **más cercana** de sus entregas. Al eliminar
+  una entrega se borran los bloques que eran solo suyos y los compartidos siguen con las demás.
+- **Generar con varias entregas:** suma las horas que aún faltan de cada una, busca huecos antes
+  de la fecha límite más cercana y crea bloques compartidos por todas ellas.
+
 ## Riesgos
 
 | # | Riesgo | Tipo | Atención |

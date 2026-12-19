@@ -19,6 +19,7 @@ class BarraLateral extends StatefulWidget {
     required this.alElegirVista,
     required this.alAbrirMaterias,
     required this.alAbrirHorario,
+    required this.alAbrirBloques,
     required this.alAbrirAyuda,
   });
 
@@ -28,6 +29,7 @@ class BarraLateral extends StatefulWidget {
   final ValueChanged<VistaInicio> alElegirVista;
   final VoidCallback alAbrirMaterias;
   final VoidCallback alAbrirHorario;
+  final VoidCallback alAbrirBloques;
   final VoidCallback alAbrirAyuda;
 
   @override
@@ -210,6 +212,14 @@ class _EstadoBarraLateral extends State<BarraLateral> {
                 texto: 'Horario de clases',
                 cantidad: c.horarios.length,
                 alTocar: widget.alAbrirHorario,
+              ),
+              const SizedBox(height: 4),
+              _Destino(
+                llave: const Key('nav-bloques'),
+                icono: Icons.event_note_outlined,
+                texto: 'Bloques de estudio',
+                cantidad: c.bloques.length,
+                alTocar: widget.alAbrirBloques,
               ),
               const SizedBox(height: 4),
               _Destino(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:recordatorios_entregas/app/controlador_entregas.dart';
 import 'package:recordatorios_entregas/app/notificador.dart';
+import 'package:recordatorios_entregas/app/pantalla_bloques.dart';
 import 'package:recordatorios_entregas/app/pantalla_horario.dart';
 import 'package:recordatorios_entregas/app/pantalla_inicio.dart';
 import 'package:recordatorios_entregas/data/repositorio_en_memoria.dart';
@@ -141,7 +142,7 @@ void main() {
       expect(find.text('Se agregó 1 bloque de estudio'), findsOneWidget);
       expect(find.byKey(const Key('sin-bloques')), findsNothing);
       final bloques = await servicio.listarBloques();
-      expect(bloques.single.entregaId, entrega.id);
+      expect(bloques.single.entregaIds, [entrega.id]);
       expect(bloques.single.duracion, const Duration(hours: 2));
     });
 
@@ -175,7 +176,7 @@ void main() {
         fechaLimite: DateTime(2026, 12, 30, 10),
       );
       final bloque = await servicio.registrarBloque(
-        entregaId: entrega.id,
+        entregaIds: [entrega.id],
         inicio: DateTime(2026, 12, 7, 10),
         fin: DateTime(2026, 12, 7, 11),
       );
@@ -360,6 +361,82 @@ void main() {
 
       expect(find.text('Horario de clases'), findsWidgets);
       expect(find.byKey(const Key('boton-agregar-clase')), findsOneWidget);
+    });
+  });
+
+  group('pantalla de bloques', () {
+    testWidgets('lista los bloques con los títulos de sus entregas', (
+      tester,
+    ) async {
+      final a = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Proyecto',
+        fechaLimite: DateTime(2026, 12, 30, 10),
+      );
+      final b = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller',
+        fechaLimite: DateTime(2026, 12, 30, 12),
+      );
+      final bloque = await servicio.registrarBloque(
+        entregaIds: [a.id, b.id],
+        inicio: DateTime(2026, 12, 7, 10),
+        fin: DateTime(2026, 12, 7, 12),
+      );
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final controlador = ControladorEntregas(servicio);
+      await tester.pumpWidget(
+        MaterialApp(home: PantallaBloques(controlador: controlador)),
+      );
+      await controlador.cargar();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(Key('bloque-${bloque.id}')), findsOneWidget);
+      expect(find.text('Proyecto, Taller'), findsOneWidget);
+
+      await tester.tap(find.byKey(Key('borrar-bloque-${bloque.id}')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bloques-vacio')), findsOneWidget);
+    });
+
+    testWidgets('generar bloques con varias entregas los comparte', (
+      tester,
+    ) async {
+      await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Proyecto',
+        fechaLimite: DateTime(2026, 12, 9, 12),
+        horasEstimadas: 2,
+      );
+      await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller',
+        fechaLimite: DateTime(2026, 12, 9, 18),
+        horasEstimadas: 2,
+      );
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final controlador = ControladorEntregas(servicio);
+      await tester.pumpWidget(
+        MaterialApp(home: PantallaBloques(controlador: controlador)),
+      );
+      await controlador.cargar();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('boton-generar-bloques')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Proyecto'));
+      await tester.tap(find.text('Taller'));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('generar-guardar')));
+      await tester.pumpAndSettle();
+
+      final bloques = await servicio.listarBloques();
+      expect(bloques, isNotEmpty);
+      expect(bloques.every((b) => b.entregaIds.length == 2), isTrue);
     });
   });
 }

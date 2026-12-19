@@ -24,7 +24,6 @@ Sin pendientes: el detalle de la entrega y eliminar entregas se hicieron en la s
 | Recordatorios en el celular (notificaciones) | Notificaciones locales o push, permisos, empaquetado nativo y pruebas en dispositivo. | Alto |
 | Avisos del navegador con la pestaña cerrada | Hoy la notificación solo sale con la aplicación abierta; con un service worker y *push* saldría también cerrada. | Alto |
 | Niveles de recordatorio que se adapten solos al olvido de la persona | Hoy la persona elige el nivel; adaptarlo exige guardar y analizar su historial de entregas tardías. | Alto |
-| Vista "Bloques de estudio" en la barra lateral: ver todos los bloques, editarlos y generarlos eligiendo una o varias entregas (un mismo bloque para varias entregas) | Hoy los bloques solo se ven y se crean desde el detalle de cada entrega. Exige que un bloque pueda tener varias entregas (cambia el modelo y la regla R6) y una pantalla nueva. | Medio |
 | Mover un bloque de estudio y reprogramar los bloques cuando cambia el horario o la fecha límite | Hoy se quitan y se vuelven a sugerir. | Medio |
 | Registrar una entrega desde un día del calendario con la fecha ya puesta | El formulario recibe una fecha inicial; solo interfaz. | Bajo |
 | Importar el calendario del campus | Integración externa. La profesora indicó que se puede dejar fuera. | Alto |

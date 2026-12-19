@@ -11,6 +11,7 @@ import 'formulario_entrega.dart';
 import 'pantalla_ayuda.dart';
 import 'notificador.dart';
 import 'pantalla_detalle_entrega.dart';
+import 'pantalla_bloques.dart';
 import 'pantalla_horario.dart';
 import 'pantalla_materias.dart';
 import 'vista_calendario.dart';
@@ -123,6 +124,10 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
           alAbrirHorario: () => _abrirPantalla(
             fija,
             PantallaHorario(controlador: widget.controlador),
+          ),
+          alAbrirBloques: () => _abrirPantalla(
+            fija,
+            PantallaBloques(controlador: widget.controlador),
           ),
           alAbrirAyuda: () => _abrirPantalla(fija, const PantallaAyuda()),
         );

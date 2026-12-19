@@ -197,6 +197,7 @@ class ServicioEntregas {
         'No se puede eliminar una entrega que ya fue completada.',
       );
     }
+    await _quitarEntregaDeBloques(id);
     await _repositorio.eliminarEntrega(id);
     _registro.info('entrega_eliminada', {'entregaId': id});
   }
@@ -284,61 +285,28 @@ class ServicioEntregas {
 
   // ------------------------------------------------------ bloques de estudio
 
-  Future<List<BloqueEstudio>> listarBloques() => _repositorio.listarBloques();
+  /// Bloques guardados, del más próximo al más lejano. Un bloque puede estar
+  /// dedicado a varias entregas a la vez.
+  Future<List<BloqueEstudio>> listarBloques() async {
+    final todos = await _repositorio.listarBloques();
+    // Un bloque sin entregas (se borraron todas) no tiene sentido: se ignora.
+    final activos = todos.where((b) => b.entregaIds.isNotEmpty).toList();
+    activos.sort((a, b) => a.inicio.compareTo(b.inicio));
+    return activos;
+  }
 
-  /// R6: registra un bloque de estudio. No puede cruzarse con una clase ni con
-  /// otro bloque, y debe terminar antes de la fecha límite de la entrega.
+  /// R6: registra un bloque de estudio para una o varias entregas. No puede
+  /// cruzarse con una clase ni con otro bloque, y debe terminar antes de la
+  /// fecha límite de la entrega más cercana.
   Future<BloqueEstudio> registrarBloque({
-    required String entregaId,
+    required List<String> entregaIds,
     required DateTime inicio,
     required DateTime fin,
   }) async {
-    final entrega = await _obtenerEntrega(entregaId);
-    if (entrega.completada) {
-      throw const ReglaDeNegocioException(
-        'No se pueden agregar bloques a una entrega completada.',
-      );
-    }
-    if (!fin.isAfter(inicio)) {
-      throw const ReglaDeNegocioException(
-        'El bloque debe terminar después de la hora de inicio.',
-      );
-    }
-    if (inicio.isBefore(_reloj.ahora())) {
-      throw const ReglaDeNegocioException(
-        'El bloque ya pasó; elige un momento futuro.',
-      );
-    }
-    if (fin.isAfter(entrega.fechaLimite)) {
-      throw const ReglaDeNegocioException(
-        'El bloque debe terminar antes de la fecha límite de la entrega.',
-      );
-    }
-    final clase = claseQueSeCruza(
-      inicio,
-      fin,
-      await _repositorio.listarHorarios(),
-    );
-    if (clase != null) {
-      _registro.advertencia('regla_rechazada', {'regla': 'R6'});
-      throw ReglaDeNegocioException(
-        'Este bloque se cruza con tu clase de ${rangoDeClase(clase)}',
-      );
-    }
-    final otro = bloqueQueSeCruza(
-      inicio,
-      fin,
-      await _repositorio.listarBloques(),
-    );
-    if (otro != null) {
-      _registro.advertencia('regla_rechazada', {'regla': 'R6'});
-      throw ReglaDeNegocioException(
-        'Este bloque se cruza con otro bloque de estudio de '
-        '${horaCorta(otro.inicio)} a ${horaCorta(otro.fin)}',
-      );
-    }
+    final ids = entregaIds.toSet().toList();
+    await _validarBloque(ids, inicio, fin, exigirFuturo: true);
     final creado = await _repositorio.crearBloque(
-      entregaId: entregaId,
+      entregaIds: ids,
       inicio: inicio,
       fin: fin,
     );
@@ -346,36 +314,99 @@ class ServicioEntregas {
     return creado;
   }
 
+  /// Edita un bloque: sus entregas o su horario. Lo que se deja en `null` no
+  /// cambia. Se vuelve a aplicar R6 (sin contar el propio bloque).
+  Future<BloqueEstudio> editarBloque(
+    String id, {
+    List<String>? entregaIds,
+    DateTime? inicio,
+    DateTime? fin,
+  }) async {
+    final bloques = await _repositorio.listarBloques();
+    BloqueEstudio? actual;
+    for (final b in bloques) {
+      if (b.id == id) actual = b;
+    }
+    if (actual == null) {
+      throw const ReglaDeNegocioException('El bloque indicado no existe.');
+    }
+    final nuevoInicio = inicio ?? actual.inicio;
+    final nuevoFin = fin ?? actual.fin;
+    final ids = (entregaIds ?? actual.entregaIds).toSet().toList();
+    await _validarBloque(
+      ids,
+      nuevoInicio,
+      nuevoFin,
+      // Un bloque que ya empezó se puede reasignar a otras entregas sin que
+      // "ya pasó" lo bloquee, siempre que no cambie su horario.
+      exigirFuturo: nuevoInicio != actual.inicio,
+      ignorarId: id,
+    );
+    final editado = await _repositorio.actualizarBloque(
+      actual.copiarCon(entregaIds: ids, inicio: nuevoInicio, fin: nuevoFin),
+    );
+    _registro.info('bloque_editado', {'bloqueId': id});
+    return editado;
+  }
+
   Future<void> eliminarBloque(String id) async {
     await _repositorio.eliminarBloque(id);
     _registro.info('bloque_eliminado', {'bloqueId': id});
   }
 
-  /// Propone bloques (sin guardarlos) en los huecos libres antes de la fecha
-  /// límite de la entrega.
-  Future<List<({DateTime inicio, DateTime fin})>> sugerirBloques(
-    String entregaId,
-  ) async {
-    final entrega = await _obtenerEntrega(entregaId);
-    return sugerirBloquesPara(entrega);
-  }
+  /// Guarda los bloques sugeridos de una entrega. Devuelve cuántos guardó.
+  Future<int> generarBloques(String entregaId) =>
+      generarBloquesDeVarias([entregaId]);
 
-  Future<List<({DateTime inicio, DateTime fin})>> sugerirBloquesPara(
-    Entrega entrega,
-  ) async {
-    return calcularBloques(
-      entrega: entrega,
+  /// Genera bloques compartidos para varias entregas a la vez: suma las horas
+  /// que le faltan por reservar a cada una y reparte ese tiempo en huecos
+  /// libres antes de la fecha límite más cercana. Cada bloque queda asociado a
+  /// todas las entregas que aún necesitaban horas y su duración se reparte
+  /// entre ellas. Devuelve cuántos bloques guardó.
+  Future<int> generarBloquesDeVarias(List<String> entregaIds) async {
+    final ids = entregaIds.toSet().toList();
+    if (ids.isEmpty) {
+      throw const ReglaDeNegocioException(
+        'Elige al menos una entrega para generar bloques.',
+      );
+    }
+    final entregas = <Entrega>[];
+    for (final id in ids) {
+      final e = await _obtenerEntrega(id);
+      if (e.completada) {
+        throw const ReglaDeNegocioException(
+          'No se pueden agregar bloques a una entrega completada.',
+        );
+      }
+      entregas.add(e);
+    }
+    final bloques = await _repositorio.listarBloques();
+    var total = Duration.zero;
+    final necesitan = <Entrega>[];
+    for (final e in entregas) {
+      final falta = horasPorCubrir(e, bloques);
+      if (falta > Duration.zero) {
+        total += falta;
+        necesitan.add(e);
+      }
+    }
+    if (necesitan.isEmpty) return 0;
+    final limite = necesitan
+        .map((e) => e.fechaLimite)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final sugeridos = calcularBloques(
+      entrega: necesitan.first.copiarCon(fechaLimite: limite),
       ahora: _reloj.ahora(),
       clases: await _repositorio.listarHorarios(),
-      bloquesExistentes: await _repositorio.listarBloques(),
+      bloquesExistentes: bloques,
+      porCubrir: total,
     );
-  }
-
-  /// Guarda los bloques sugeridos de una entrega. Devuelve cuántos guardó.
-  Future<int> generarBloques(String entregaId) async {
-    final sugeridos = await sugerirBloques(entregaId);
-    for (final s in sugeridos) {
-      await registrarBloque(entregaId: entregaId, inicio: s.inicio, fin: s.fin);
+    for (final sugerido in sugeridos) {
+      await registrarBloque(
+        entregaIds: necesitan.map((e) => e.id).toList(),
+        inicio: sugerido.inicio,
+        fin: sugerido.fin,
+      );
     }
     return sugeridos.length;
   }
@@ -416,6 +447,88 @@ class ServicioEntregas {
   }
 
   // ---------------------------------------------------------------- privados
+
+  /// Quita la entrega de sus bloques: el bloque que era solo suyo se borra y
+  /// los compartidos siguen con las demás entregas.
+  Future<void> _quitarEntregaDeBloques(String entregaId) async {
+    for (final b in await _repositorio.listarBloques()) {
+      if (!b.entregaIds.contains(entregaId)) continue;
+      final restantes = b.entregaIds.where((e) => e != entregaId).toList();
+      if (restantes.isEmpty) {
+        await _repositorio.eliminarBloque(b.id);
+      } else {
+        await _repositorio.actualizarBloque(b.copiarCon(entregaIds: restantes));
+      }
+    }
+  }
+
+  /// Reglas de un bloque (R6 y sus condiciones): entregas pendientes, horario
+  /// válido y en el futuro, antes de la fecha límite más cercana y sin cruces.
+  Future<void> _validarBloque(
+    List<String> entregaIds,
+    DateTime inicio,
+    DateTime fin, {
+    required bool exigirFuturo,
+    String? ignorarId,
+  }) async {
+    if (entregaIds.isEmpty) {
+      throw const ReglaDeNegocioException(
+        'Elige al menos una entrega para el bloque.',
+      );
+    }
+    DateTime? limite;
+    for (final id in entregaIds) {
+      final entrega = await _obtenerEntrega(id);
+      if (entrega.completada) {
+        throw const ReglaDeNegocioException(
+          'No se pueden agregar bloques a una entrega completada.',
+        );
+      }
+      if (limite == null || entrega.fechaLimite.isBefore(limite)) {
+        limite = entrega.fechaLimite;
+      }
+    }
+    if (!fin.isAfter(inicio)) {
+      throw const ReglaDeNegocioException(
+        'El bloque debe terminar después de la hora de inicio.',
+      );
+    }
+    if (exigirFuturo && inicio.isBefore(_reloj.ahora())) {
+      throw const ReglaDeNegocioException(
+        'El bloque ya pasó; elige un momento futuro.',
+      );
+    }
+    if (fin.isAfter(limite!)) {
+      throw ReglaDeNegocioException(
+        entregaIds.length == 1
+            ? 'El bloque debe terminar antes de la fecha límite de la entrega.'
+            : 'El bloque debe terminar antes de la fecha límite de la entrega '
+                  'más cercana.',
+      );
+    }
+    final clase = claseQueSeCruza(
+      inicio,
+      fin,
+      await _repositorio.listarHorarios(),
+    );
+    if (clase != null) {
+      _registro.advertencia('regla_rechazada', {'regla': 'R6'});
+      throw ReglaDeNegocioException(
+        'Este bloque se cruza con tu clase de ${rangoDeClase(clase)}',
+      );
+    }
+    final otros = (await _repositorio.listarBloques()).where(
+      (b) => b.id != ignorarId,
+    );
+    final otro = bloqueQueSeCruza(inicio, fin, otros);
+    if (otro != null) {
+      _registro.advertencia('regla_rechazada', {'regla': 'R6'});
+      throw ReglaDeNegocioException(
+        'Este bloque se cruza con otro bloque de estudio de '
+        '${horaCorta(otro.inicio)} a ${horaCorta(otro.fin)}',
+      );
+    }
+  }
 
   Future<Materia> _obtenerMateria(String id) async {
     final materia = await _repositorio.buscarMateria(id);

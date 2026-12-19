@@ -49,8 +49,11 @@ class RepositorioEnMemoria implements RepositorioEntregas {
       throw StateError('No existe la materia $id');
     }
     // Igual que en la base de datos (on delete cascade).
-    final ids = _entregas.where((e) => e.materiaId == id).map((e) => e.id);
-    _bloques.removeWhere((b) => ids.contains(b.entregaId));
+    final ids = _entregas
+        .where((e) => e.materiaId == id)
+        .map((e) => e.id)
+        .toList();
+    _quitarEntregasDeBloques(ids);
     _entregas.removeWhere((e) => e.materiaId == id);
     _horarios.removeWhere((h) => h.materiaId == id);
   }
@@ -107,7 +110,7 @@ class RepositorioEnMemoria implements RepositorioEntregas {
     if (_entregas.length == antes) {
       throw StateError('No existe la entrega $id');
     }
-    _bloques.removeWhere((b) => b.entregaId == id);
+    _quitarEntregasDeBloques([id]);
   }
 
   @override
@@ -145,18 +148,41 @@ class RepositorioEnMemoria implements RepositorioEntregas {
 
   @override
   Future<BloqueEstudio> crearBloque({
-    required String entregaId,
+    required List<String> entregaIds,
     required DateTime inicio,
     required DateTime fin,
   }) async {
     final bloque = BloqueEstudio(
       id: _nuevoId(),
-      entregaId: entregaId,
+      entregaIds: List.of(entregaIds),
       inicio: inicio,
       fin: fin,
     );
     _bloques.add(bloque);
     return bloque;
+  }
+
+  @override
+  Future<BloqueEstudio> actualizarBloque(BloqueEstudio bloque) async {
+    final indice = _bloques.indexWhere((b) => b.id == bloque.id);
+    if (indice == -1) {
+      throw StateError('No existe el bloque ${bloque.id}');
+    }
+    _bloques[indice] = bloque;
+    return bloque;
+  }
+
+  /// Igual que la base de datos (on delete cascade sobre el vínculo): quita
+  /// las entregas de los bloques, y un bloque sin entregas queda vacío.
+  void _quitarEntregasDeBloques(List<String> ids) {
+    for (var i = 0; i < _bloques.length; i++) {
+      final b = _bloques[i];
+      if (b.entregaIds.any(ids.contains)) {
+        _bloques[i] = b.copiarCon(
+          entregaIds: b.entregaIds.where((e) => !ids.contains(e)).toList(),
+        );
+      }
+    }
   }
 
   @override

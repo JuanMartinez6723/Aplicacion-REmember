@@ -550,7 +550,7 @@ class _EstadoSeccionBloques extends State<_SeccionBloques> {
     );
     setState(() => _ocupado = true);
     final error = await widget.controlador.registrarBloque(
-      entregaId: widget.entrega.id,
+      entregaIds: [widget.entrega.id],
       inicio: inicio,
       fin: fin,
     );

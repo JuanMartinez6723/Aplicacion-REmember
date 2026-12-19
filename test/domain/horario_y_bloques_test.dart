@@ -85,7 +85,7 @@ void main() {
     test('rechaza 9:00 a 11:00 con el mensaje del correo', () async {
       await expectLater(
         servicio.registrarBloque(
-          entregaId: entrega.id,
+          entregaIds: [entrega.id],
           inicio: DateTime(2026, 12, 7, 9),
           fin: DateTime(2026, 12, 7, 11),
         ),
@@ -101,7 +101,7 @@ void main() {
 
     test('acepta 10:00 a 11:00 (empieza cuando termina la clase)', () async {
       final b = await servicio.registrarBloque(
-        entregaId: entrega.id,
+        entregaIds: [entrega.id],
         inicio: DateTime(2026, 12, 7, 10),
         fin: DateTime(2026, 12, 7, 11),
       );
@@ -112,20 +112,20 @@ void main() {
       'rechaza un bloque que se cruza con otro y acepta uno pegado',
       () async {
         await servicio.registrarBloque(
-          entregaId: entrega.id,
+          entregaIds: [entrega.id],
           inicio: DateTime(2026, 12, 7, 10),
           fin: DateTime(2026, 12, 7, 11),
         );
         await expectLater(
           servicio.registrarBloque(
-            entregaId: entrega.id,
+            entregaIds: [entrega.id],
             inicio: DateTime(2026, 12, 7, 10, 30),
             fin: DateTime(2026, 12, 7, 11, 30),
           ),
           rechazoCon('otro bloque de estudio de 10:00 a 11:00'),
         );
         await servicio.registrarBloque(
-          entregaId: entrega.id,
+          entregaIds: [entrega.id],
           inicio: DateTime(2026, 12, 7, 11),
           fin: DateTime(2026, 12, 7, 12),
         );
@@ -136,7 +136,7 @@ void main() {
     test('rechaza un bloque que termina después de la fecha límite', () async {
       await expectLater(
         servicio.registrarBloque(
-          entregaId: entrega.id,
+          entregaIds: [entrega.id],
           inicio: DateTime(2026, 12, 10, 11),
           fin: DateTime(2026, 12, 10, 13),
         ),
@@ -149,7 +149,7 @@ void main() {
       () async {
         await expectLater(
           servicio.registrarBloque(
-            entregaId: entrega.id,
+            entregaIds: [entrega.id],
             inicio: DateTime(2026, 12, 6, 10),
             fin: DateTime(2026, 12, 6, 11),
           ),
@@ -157,7 +157,7 @@ void main() {
         );
         await expectLater(
           servicio.registrarBloque(
-            entregaId: entrega.id,
+            entregaIds: [entrega.id],
             inicio: DateTime(2026, 12, 7, 11),
             fin: DateTime(2026, 12, 7, 10),
           ),
@@ -170,7 +170,7 @@ void main() {
       await servicio.completarEntrega(entrega.id);
       await expectLater(
         servicio.registrarBloque(
-          entregaId: entrega.id,
+          entregaIds: [entrega.id],
           inicio: DateTime(2026, 12, 7, 10),
           fin: DateTime(2026, 12, 7, 11),
         ),
@@ -180,7 +180,7 @@ void main() {
 
     test('al eliminar la entrega se borran sus bloques', () async {
       await servicio.registrarBloque(
-        entregaId: entrega.id,
+        entregaIds: [entrega.id],
         inicio: DateTime(2026, 12, 7, 10),
         fin: DateTime(2026, 12, 7, 11),
       );
@@ -215,10 +215,10 @@ void main() {
         await servicio.generarBloquesDeTodas();
         final bloques = await servicio.listarBloques();
         final primeros = bloques
-            .where((b) => b.entregaId == entrega.id)
+            .where((b) => b.entregaIds.contains(entrega.id))
             .map((b) => b.inicio);
         final ultimos = bloques
-            .where((b) => b.entregaId == lejana.id)
+            .where((b) => b.entregaIds.contains(lejana.id))
             .map((b) => b.inicio);
         expect(
           primeros
@@ -274,6 +274,107 @@ void main() {
           rechazoCon('horas estimadas'),
         );
       }
+    });
+  });
+
+  group('bloques compartidos', () {
+    late Entrega otra;
+
+    setUp(() async {
+      otra = await servicio.registrarEntrega(
+        materiaId: materiaId,
+        titulo: 'Taller',
+        fechaLimite: DateTime(2026, 12, 9, 18, 0),
+        horasEstimadas: 2,
+      );
+    });
+
+    test('un bloque puede servir a varias entregas', () async {
+      final bloque = await servicio.registrarBloque(
+        entregaIds: [entrega.id, otra.id],
+        inicio: DateTime(2026, 12, 7, 14),
+        fin: DateTime(2026, 12, 7, 16),
+      );
+      expect(bloque.entregaIds, [entrega.id, otra.id]);
+      expect(bloque.duracionPorEntrega, const Duration(hours: 1));
+    });
+
+    test('exige al menos una entrega', () async {
+      await expectLater(
+        servicio.registrarBloque(
+          entregaIds: [],
+          inicio: DateTime(2026, 12, 7, 14),
+          fin: DateTime(2026, 12, 7, 15),
+        ),
+        rechazoCon('al menos una entrega'),
+      );
+    });
+
+    test('debe terminar antes de la fecha límite más cercana', () async {
+      await expectLater(
+        servicio.registrarBloque(
+          entregaIds: [entrega.id, otra.id],
+          inicio: DateTime(2026, 12, 9, 17),
+          fin: DateTime(2026, 12, 9, 19),
+        ),
+        rechazoCon('más cercana'),
+      );
+    });
+
+    test('editar un bloque aplica R6 sin contarse a sí mismo', () async {
+      final bloque = await servicio.registrarBloque(
+        entregaIds: [entrega.id],
+        inicio: DateTime(2026, 12, 7, 14),
+        fin: DateTime(2026, 12, 7, 15),
+      );
+      final editado = await servicio.editarBloque(
+        bloque.id,
+        entregaIds: [entrega.id, otra.id],
+        fin: DateTime(2026, 12, 7, 16),
+      );
+      expect(editado.entregaIds, [entrega.id, otra.id]);
+      expect(editado.fin, DateTime(2026, 12, 7, 16));
+      await expectLater(
+        servicio.editarBloque(
+          bloque.id,
+          inicio: DateTime(2026, 12, 7, 9),
+          fin: DateTime(2026, 12, 7, 10),
+        ),
+        rechazoCon('8:00 a 10:00'),
+      );
+    });
+
+    test('generar para varias reparte las horas entre todas', () async {
+      final guardados = await servicio.generarBloquesDeVarias([
+        entrega.id,
+        otra.id,
+      ]);
+      expect(guardados, greaterThan(0));
+      final bloques = await servicio.listarBloques();
+      expect(bloques.every((b) => b.entregaIds.length == 2), isTrue);
+      final total = bloques.fold(Duration.zero, (t, b) => t + b.duracion);
+      expect(total, const Duration(hours: 6));
+      expect(
+        bloques.every((b) => !b.fin.isAfter(DateTime(2026, 12, 9, 18))),
+        isTrue,
+      );
+    });
+
+    test('eliminar una entrega conserva los bloques compartidos', () async {
+      await servicio.registrarBloque(
+        entregaIds: [entrega.id, otra.id],
+        inicio: DateTime(2026, 12, 7, 14),
+        fin: DateTime(2026, 12, 7, 16),
+      );
+      await servicio.registrarBloque(
+        entregaIds: [otra.id],
+        inicio: DateTime(2026, 12, 7, 17),
+        fin: DateTime(2026, 12, 7, 18),
+      );
+      await servicio.eliminarEntrega(otra.id);
+      final bloques = await servicio.listarBloques();
+      expect(bloques.length, 1);
+      expect(bloques.single.entregaIds, [entrega.id]);
     });
   });
 }

@@ -138,20 +138,43 @@ create table if not exists public.horarios_clase (
 
 create table if not exists public.bloques_estudio (
   id uuid primary key default gen_random_uuid(),
-  entrega_id uuid not null references public.entregas (id) on delete cascade,
   inicio timestamptz not null,
   fin timestamptz not null,
   check (fin > inicio)
 );
 
+-- Ampliación v4: un bloque puede dedicarse a varias entregas a la vez, así que
+-- el vínculo bloque-entrega pasa a su propia tabla.
+create table if not exists public.bloques_entregas (
+  bloque_id uuid not null references public.bloques_estudio (id) on delete cascade,
+  entrega_id uuid not null references public.entregas (id) on delete cascade,
+  primary key (bloque_id, entrega_id)
+);
+
+-- Si la base venía de la v3 (con bloques_estudio.entrega_id), se pasan los
+-- vínculos a la tabla nueva y se quita la columna. En una base nueva no hace
+-- nada.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'bloques_estudio'
+      and column_name = 'entrega_id'
+  ) then
+    insert into public.bloques_entregas (bloque_id, entrega_id)
+      select id, entrega_id from public.bloques_estudio
+      on conflict do nothing;
+    alter table public.bloques_estudio drop column entrega_id;
+  end if;
+end $$;
+
 create unique index if not exists horarios_clase_unico
   on public.horarios_clase (materia_id, dia_semana, inicio_min, fin_min);
 
-create unique index if not exists bloques_estudio_unico
-  on public.bloques_estudio (entrega_id, inicio);
-
 alter table public.horarios_clase enable row level security;
 alter table public.bloques_estudio enable row level security;
+alter table public.bloques_entregas enable row level security;
 
 drop policy if exists "horarios_todo" on public.horarios_clase;
 create policy "horarios_todo"
@@ -163,5 +186,11 @@ create policy "bloques_todo"
   on public.bloques_estudio for all to anon
   using (true) with check (true);
 
+drop policy if exists "bloques_entregas_todo" on public.bloques_entregas;
+create policy "bloques_entregas_todo"
+  on public.bloques_entregas for all to anon
+  using (true) with check (true);
+
 grant select, insert, update, delete on public.horarios_clase to anon;
 grant select, insert, update, delete on public.bloques_estudio to anon;
+grant select, insert, update, delete on public.bloques_entregas to anon;

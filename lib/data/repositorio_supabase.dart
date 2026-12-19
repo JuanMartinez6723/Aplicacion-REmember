@@ -263,7 +263,7 @@ class RepositorioSupabase implements RepositorioEntregas {
     return _ejecutar(() async {
       final filas = await _cliente
           .from('bloques_estudio')
-          .select()
+          .select('*, bloques_entregas(entrega_id)')
           .order('inicio');
       return filas.map(_bloqueDesde).toList();
     });
@@ -271,7 +271,7 @@ class RepositorioSupabase implements RepositorioEntregas {
 
   @override
   Future<BloqueEstudio> crearBloque({
-    required String entregaId,
+    required List<String> entregaIds,
     required DateTime inicio,
     required DateTime fin,
   }) {
@@ -279,14 +279,57 @@ class RepositorioSupabase implements RepositorioEntregas {
       final fila = await _cliente
           .from('bloques_estudio')
           .insert({
-            'entrega_id': entregaId,
             'inicio': inicio.toUtc().toIso8601String(),
             'fin': fin.toUtc().toIso8601String(),
           })
           .select()
           .single();
-      return _bloqueDesde(fila);
-    }, mensajeDuplicado: 'Ya existe un bloque en ese horario.');
+      final id = fila['id'] as String;
+      try {
+        await _vincularBloque(id, entregaIds);
+      } catch (_) {
+        // Sin vínculos el bloque quedaría huérfano: se deshace.
+        await _cliente.from('bloques_estudio').delete().eq('id', id);
+        rethrow;
+      }
+      return BloqueEstudio(
+        id: id,
+        entregaIds: List.of(entregaIds),
+        inicio: inicio,
+        fin: fin,
+      );
+    });
+  }
+
+  @override
+  Future<BloqueEstudio> actualizarBloque(BloqueEstudio bloque) {
+    return _ejecutar(() async {
+      final filas = await _cliente
+          .from('bloques_estudio')
+          .update({
+            'inicio': bloque.inicio.toUtc().toIso8601String(),
+            'fin': bloque.fin.toUtc().toIso8601String(),
+          })
+          .eq('id', bloque.id)
+          .select();
+      if (filas.isEmpty) {
+        throw const ReglaDeNegocioException('El bloque indicado no existe.');
+      }
+      await _cliente
+          .from('bloques_entregas')
+          .delete()
+          .eq('bloque_id', bloque.id);
+      await _vincularBloque(bloque.id, bloque.entregaIds);
+      return bloque;
+    });
+  }
+
+  Future<void> _vincularBloque(String bloqueId, List<String> entregaIds) async {
+    if (entregaIds.isEmpty) return;
+    await _cliente.from('bloques_entregas').insert([
+      for (final entregaId in entregaIds)
+        {'bloque_id': bloqueId, 'entrega_id': entregaId},
+    ]);
   }
 
   @override
@@ -356,9 +399,13 @@ class RepositorioSupabase implements RepositorioEntregas {
   }
 
   BloqueEstudio _bloqueDesde(Map<String, dynamic> fila) {
+    final vinculos = (fila['bloques_entregas'] as List<dynamic>? ?? const []);
     return BloqueEstudio(
       id: fila['id'] as String,
-      entregaId: fila['entrega_id'] as String,
+      entregaIds: [
+        for (final v in vinculos)
+          (v as Map<String, dynamic>)['entrega_id'] as String,
+      ],
       inicio: DateTime.parse(fila['inicio'] as String).toLocal(),
       fin: DateTime.parse(fila['fin'] as String).toLocal(),
     );

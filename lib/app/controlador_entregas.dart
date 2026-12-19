@@ -44,7 +44,16 @@ class ControladorEntregas extends ChangeNotifier {
   List<BloqueEstudio> get bloques => _bloques;
 
   List<BloqueEstudio> bloquesDe(String entregaId) =>
-      _bloques.where((b) => b.entregaId == entregaId).toList();
+      _bloques.where((b) => b.entregaIds.contains(entregaId)).toList();
+
+  /// Título de una entrega (pendiente o completada hace poco) para mostrarlo
+  /// en un bloque. Si ya no está a la vista, un texto genérico.
+  String tituloEntrega(String entregaId) {
+    for (final e in [..._pendientes, ..._completadas]) {
+      if (e.id == entregaId) return e.titulo;
+    }
+    return 'Entrega';
+  }
 
   /// Entregas pendientes que ya tienen un aviso vigente según su nivel de
   /// recordatorio, la más cercana primero.
@@ -221,13 +230,29 @@ class ControladorEntregas extends ChangeNotifier {
   }
 
   Future<String?> registrarBloque({
-    required String entregaId,
+    required List<String> entregaIds,
     required DateTime inicio,
     required DateTime fin,
   }) {
     return _intentar(() async {
       await _servicio.registrarBloque(
-        entregaId: entregaId,
+        entregaIds: entregaIds,
+        inicio: inicio,
+        fin: fin,
+      );
+    });
+  }
+
+  Future<String?> editarBloque(
+    String id, {
+    List<String>? entregaIds,
+    DateTime? inicio,
+    DateTime? fin,
+  }) {
+    return _intentar(() async {
+      await _servicio.editarBloque(
+        id,
+        entregaIds: entregaIds,
         inicio: inicio,
         fin: fin,
       );
@@ -244,6 +269,15 @@ class ControladorEntregas extends ChangeNotifier {
     var guardados = 0;
     final error = await _intentar(() async {
       guardados = await _servicio.generarBloques(entregaId);
+    });
+    return (guardados, error);
+  }
+
+  /// Genera bloques compartidos para las entregas elegidas.
+  Future<(int, String?)> generarBloquesDeVarias(List<String> entregaIds) async {
+    var guardados = 0;
+    final error = await _intentar(() async {
+      guardados = await _servicio.generarBloquesDeVarias(entregaIds);
     });
     return (guardados, error);
   }

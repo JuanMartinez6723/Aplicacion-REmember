@@ -48,10 +48,13 @@ abstract class RepositorioEntregas {
   Future<List<BloqueEstudio>> listarBloques();
 
   Future<BloqueEstudio> crearBloque({
-    required String entregaId,
+    required List<String> entregaIds,
     required DateTime inicio,
     required DateTime fin,
   });
+
+  /// Cambia las entregas, el inicio y el fin de un bloque. Falla si no existe.
+  Future<BloqueEstudio> actualizarBloque(BloqueEstudio bloque);
 
   Future<void> eliminarBloque(String id);
 }

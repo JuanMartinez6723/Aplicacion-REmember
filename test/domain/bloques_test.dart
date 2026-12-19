@@ -81,7 +81,7 @@ void main() {
     test('bloqueQueSeCruza encuentra el bloque que se pisa', () {
       final b = BloqueEstudio(
         id: 'b',
-        entregaId: 'e1',
+        entregaIds: ['e1'],
         inicio: DateTime(2026, 12, 7, 10),
         fin: DateTime(2026, 12, 7, 12),
       );
@@ -162,7 +162,7 @@ void main() {
     test('respeta los bloques que ya existen (de cualquier entrega)', () {
       final ocupado = BloqueEstudio(
         id: 'b',
-        entregaId: 'otra',
+        entregaIds: ['otra'],
         inicio: DateTime(2026, 12, 7, 10),
         fin: DateTime(2026, 12, 7, 12),
       );
@@ -181,7 +181,7 @@ void main() {
     test('descuenta las horas que ya tienen bloque en la misma entrega', () {
       final propio = BloqueEstudio(
         id: 'b',
-        entregaId: 'e1',
+        entregaIds: ['e1'],
         inicio: DateTime(2026, 12, 7, 14),
         fin: DateTime(2026, 12, 7, 16),
       );
@@ -197,7 +197,7 @@ void main() {
     test('con las horas ya cubiertas no propone nada', () {
       final propio = BloqueEstudio(
         id: 'b',
-        entregaId: 'e1',
+        entregaIds: ['e1'],
         inicio: DateTime(2026, 12, 7, 14),
         fin: DateTime(2026, 12, 7, 16),
       );
